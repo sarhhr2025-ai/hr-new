@@ -1,130 +1,289 @@
-// server.js
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const { Pool } = require('pg');
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import multer from 'multer';
+import { Pool } from 'pg';
+import path from 'path';
 
 const app = express();
-
-// Middlewares (مرّة واحدة فقط)
-app.use(cors({ origin: '*' }));
-app.use(express.json({ limit: '1mb' }));
-
-// اتصال قاعدة البيانات
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-// Health
-app.get('/api/health', async (_req, res) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ ok: true, msg: 'API alive' });
-  } catch (e) {
-    console.error('HEALTH ERR:', e.message);
-    res.status(500).json({ ok: false });
-  }
+// ---------- CORS ----------
+const corsOpts = {
+  origin: process.env.ALLOW_ORIGIN ? process.env.ALLOW_ORIGIN.split(',') : true,
+  credentials: true,
+};
+app.use(cors(corsOpts));
+// preflight (اختياري لكنه مفيد)
+app.options('*', cors(corsOpts));
+
+app.use(express.json({ limit: '10mb' }));
+
+// Health check
+app.get('/health', (_, res) => res.json({ ok: true }));
+
+// ===============================
+// 1) إدخال متقدّم جديد + رفع CV (يُخزن كـ BYTEA)
+// ===============================
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
 });
 
-// إدخال تقييم جديد (مطابق لجدولك فقط)
-app.post('/api/evaluations', async (req, res) => {
+app.post('/api/first', upload.single('cvFile'), async (req, res) => {
   try {
-    const d = req.body;
+    const candidateName = (req.body.candidateName || '').trim();
+    const positionName  = (req.body.position || '').trim();
 
-    // محوّلات
-    const Str = v => (v === '' || v === undefined ? null : v);
-    const Int = v => {
-      if (v === '' || v === undefined || v === null) return null;
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.round(n) : null; // avg_score عندك INTEGER
-    };
+    if (!candidateName) throw new Error('candidateName مطلوب');
+    if (!positionName)  throw new Error('position مطلوب');
 
-    const sql = `
-      INSERT INTO evaluations (
-        candidate, position, interviewer_name, interviewer_title, eval_date,
-        tech, iq, communication, growth, discipline,
-        total_score, avg_score, grade, report, recommendation, rec_notes
-      ) VALUES (
-        $1,$2,$3,$4,$5,
-        $6,$7,$8,$9,$10,
-        $11,$12,$13,$14,$15,$16
-      )
-      RETURNING id, created_at
-    `;
+    const file = req.file || null;
+    if (!file) throw new Error('cvFile (PDF) مطلوب');
+    if (file.mimetype !== 'application/pdf') {
+      throw new Error('الملف يجب أن يكون PDF');
+    }
 
-    const params = [
-      Str(d.candidate),
-      Str(d.position),
-      Str(d.interviewerName),
-      Str(d.interviewerTitle),
-      Str(d.date),
-
-      Int(d.tech),
-      Int(d.iq),
-      Int(d.communication),
-      Int(d.growth),
-      Int(d.discipline),
-
-      Int(d.totalScoreRaw),
-      Int(d.avgScoreRaw),         // لأن avg_score INTEGER عندك
-      Str(d.grade || null),       // اختياري: لو تبغى تعبيه من الواجهة أرسله
-      Str(d.report),
-      Str(d.recommendation),
-      Str(d.recNotes),
-    ];
-
-    const r = await pool.query(sql, params);
-    return res.status(201).json({ ok: true, id: r.rows[0].id, created_at: r.rows[0].created_at });
-  } catch (err) {
-    console.error('POST /api/evaluations ERROR:', err.message);
-    return res.status(500).json({ ok: false, error: 'DB_INSERT_FAILED' });
-  }
-});
-
-// جلب أحدث التقييمات
-app.get('/api/evaluations', async (req, res) => {
-  try {
-    const limit = Math.min(parseInt(req.query.limit || '50', 10), 200);
     const q = `
-      SELECT id, interviewer_name, candidate, position, avg_score, created_at
-      FROM evaluations
-      ORDER BY id DESC
-      LIMIT $1
+      INSERT INTO public.first (candidate_name, position_name, cv_file, cv_filename, cv_mime, cv_size)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id, candidate_name, position_name, created_at
     `;
-    const r = await pool.query(q, [limit]);
-    return res.json({ ok: true, items: r.rows });
+    const params = [
+      candidateName,
+      positionName,
+      file.buffer,
+      file.originalname,
+      file.mimetype,
+      file.size,
+    ];
+    const { rows } = await pool.query(q, params);
+    res.status(201).json({ ok: true, id: rows[0].id });
   } catch (err) {
-    console.error('GET /api/evaluations ERROR:', err.message);
-    return res.status(500).json({ ok: false, error: 'DB_QUERY_FAILED' });
+    console.error(err);
+    res.status(400).json({ ok: false, error: String(err.message || 'bad_request') });
   }
 });
 
-// حذف سجل بالـ id
-app.delete('/api/evaluations/:id', async (req, res) => {
+// تنزيل/عرض ملف السيرة الذاتية
+app.get('/api/first/cv/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isFinite(id)) return res.status(400).json({ ok:false, error:'BAD_ID' });
-    const r = await pool.query('DELETE FROM evaluations WHERE id = $1', [id]);
-    res.json({ ok:true, deleted: r.rowCount });
+    if (!Number.isFinite(id)) return res.status(400).send('bad_id');
+
+    const { rows } = await pool.query(
+      `SELECT cv_file, cv_filename, cv_mime FROM public.first WHERE id = $1`,
+      [id]
+    );
+
+    if (!rows.length || !rows[0].cv_file) {
+      return res.status(404).send('CV not found');
+    }
+
+    res.setHeader('Content-Type', rows[0].cv_mime || 'application/pdf');
+    // inline ليفتح داخل المتصفح (تبويب جديد لو target=_blank)
+    res.setHeader('Content-Disposition', `inline; filename="${rows[0].cv_filename || 'cv.pdf'}"`);
+    res.send(rows[0].cv_file);
   } catch (err) {
-    console.error('DELETE /api/evaluations/:id ERROR:', err.message);
-    res.status(500).json({ ok:false, error:'DB_DELETE_FAILED' });
+    console.error(err);
+    res.status(500).send('server_error');
   }
 });
 
-// حذف الكل + إعادة ترقيم التسلسل
-app.delete('/api/evaluations', async (_req, res) => {
+// ===============================
+// 2) إدخال تقييم جديد (مع job_number مُحتسَب تلقائيًا)
+// ===============================
+app.post('/api/evaluations', async (req, res) => {
+  const client = await pool.connect();
   try {
-    const r = await pool.query('DELETE FROM evaluations');
-    await pool.query("SELECT setval(pg_get_serial_sequence('evaluations','id'), 1, false)");
-    res.json({ ok:true, deleted: r.rowCount, reset_sequence:true });
+    const b = req.body ?? {};
+
+    const need = (k,msg)=>{ if(!b[k] || String(b[k]).trim()==='') throw new Error(msg); };
+    need('interviewNumber','interviewNumber مطلوب');       // = first.id
+    need('date','date مطلوب (YYYY-MM-DD)');
+    need('recommendation','recommendation مطلوب (accept/hold/reject)');
+
+    if (!['accept','hold','reject'].includes(b.recommendation || '')) {
+      throw new Error('recommendation يجب أن تكون accept/hold/reject');
+    }
+
+    await client.query('BEGIN');
+
+    // اجلب سطر المرشح واحسب ترتيبه داخل المنصب (job_number)
+    const firstId = Number(b.interviewNumber);
+    const qFirst = `
+      SELECT
+        f.id                                 AS interview_number,
+        f.candidate_name                     AS candidate_name,
+        f.position_name                      AS position_name,
+        ROW_NUMBER() OVER (PARTITION BY f.position_name ORDER BY f.id) AS job_number
+      FROM public.first f
+      WHERE f.id = $1
+    `;
+    const rFirst = await client.query(qFirst, [firstId]);
+    if (!rFirst.rows.length) throw new Error('interviewNumber غير موجود في جدول first');
+
+    const frow = rFirst.rows[0];
+
+    // لو وصل jobNumber من الواجهة نستخدمه، وإلا نأخذ المحسوب
+    const computedJob = Number(frow.job_number);
+    const jobNumber =
+      (b.jobNumber !== undefined && b.jobNumber !== null && String(b.jobNumber).trim() !== '')
+        ? Number(b.jobNumber)
+        : computedJob;
+
+    if (!Number.isFinite(jobNumber)) {
+      throw new Error('تعذر تحديد job_number (من الطلب أو عبر الحساب)');
+    }
+
+    const I = (v)=> (v===null||v===undefined||v===''? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
+    // الإدراج مع job_number (NOT NULL)
+    const qIns = `
+      INSERT INTO public.evaluations (
+        interview_number, interview_date, candidate, "position", job_number,
+        tech, iq, communication, growth, discipline,
+        custom_label1, custom_score1,
+        custom_label2, custom_score2,
+        custom_label3, custom_score3,
+        custom_label4, custom_score4,
+        custom_label5, custom_score5,
+        report, recommendation, rec_notes,
+        evaluator_name, evaluator_title
+      ) VALUES (
+        $1, $2::date, $3, $4, $5,
+        $6, $7, $8, $9, $10,
+        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+        $21, $22, $23, $24, $25
+      )
+      RETURNING id
+    `;
+    const params = [
+      firstId,
+      String(b.date).trim(),
+      (b.candidate ?? frow.candidate_name ?? null),
+      (b.position  ?? frow.position_name  ?? null),
+      jobNumber,
+      I(b.tech), I(b.iq), I(b.communication), I(b.growth), I(b.discipline),
+      b.customLabel1 ?? null, I(b.customScore1),
+      b.customLabel2 ?? null, I(b.customScore2),
+      b.customLabel3 ?? null, I(b.customScore3),
+      b.customLabel4 ?? null, I(b.customScore4),
+      b.customLabel5 ?? null, I(b.customScore5),
+      b.report ?? null,
+      b.recommendation,
+      b.recNotes ?? null,
+      b.evaluatorName ?? null,
+      b.evaluatorTitle ?? null
+    ];
+
+    const { rows } = await client.query(qIns, params);
+    await client.query('COMMIT');
+    res.status(201).json({ ok:true, id: rows[0].id });
   } catch (err) {
-    console.error('DELETE /api/evaluations ERROR:', err.message);
-    res.status(500).json({ ok:false, error:'DB_TRUNCATE_FAILED' });
+    try { await client.query('ROLLBACK'); } catch {}
+    console.error(err);
+    const code = err?.code === '23503' ? 409 : 400;
+    res.status(code).json({ ok:false, error: String(err.message || 'bad_request') });
+  } finally {
+    client.release();
   }
 });
 
-// 404
-app.use((_req, res) => res.status(404).json({ ok:false, error:'NOT_FOUND' }));
+// قراءة آخر 100 تقييم
+app.get('/api/evaluations', async (_req,res)=>{
+  try{
+    const { rows } = await pool.query(`
+      SELECT id, interview_number, interview_date, candidate, "position",
+             job_number, recommendation, created_at
+      FROM public.evaluations
+      ORDER BY created_at DESC
+      LIMIT 100
+    `);
+    res.json({ ok:true, data: rows });
+  }catch(e){
+    console.error(e);
+    res.status(500).json({ ok:false, error:'db_error' });
+  }
+});
 
-// تشغيل
-const port = process.env.PORT || 4000;
-app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+// ===============================
+// 3) APIs لواجهة first
+// ===============================
+
+// جلب قائمة المناصب
+app.get('/api/first/positions', async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT position_name 
+         FROM public.first 
+        WHERE position_name IS NOT NULL AND position_name <> '' 
+        ORDER BY position_name`
+    );
+    res.json({ ok: true, data: rows.map(r => r.position_name) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ ok: false, error: 'db_error' });
+  }
+});
+
+// جلب مرشحي منصب معيّن
+app.get('/api/first/candidates', async (req, res) => {
+  try {
+    const pos = (req.query.position || '').trim();
+    if (!pos) return res.status(400).json({ ok: false, error: 'position_required' });
+    const { rows } = await pool.query(
+      `SELECT id, candidate_name 
+         FROM public.first 
+        WHERE position_name = $1 
+        ORDER BY candidate_name`,
+      [pos]
+    );
+    res.json({ ok: true, data: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ ok: false, error: 'db_error' });
+  }
+});
+
+// جلب بيانات مرشح محدد (مع رابط CV)
+app.get('/api/first/candidate/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) return res.status(400).json({ ok: false, error: 'bad_id' });
+
+    const { rows } = await pool.query(
+      `SELECT f.id AS interview_number,
+              f.candidate_name,
+              f.position_name,
+              ROW_NUMBER() OVER (PARTITION BY f.position_name ORDER BY f.id) AS job_number,
+              f.cv_file, f.cv_filename, f.cv_mime
+         FROM public.first f
+        WHERE f.id = $1`,
+      [id]
+    );
+
+    if (!rows.length) return res.status(404).json({ ok: false, error: 'not_found' });
+
+    const c = rows[0];
+    res.json({
+      ok: true,
+      data: {
+        interviewNumber: c.interview_number,
+        jobNumber: c.job_number,
+        candidateName: c.candidate_name,
+        position: c.position_name,
+        cvUrl: c.cv_file ? `/api/first/cv/${c.interview_number}` : null
+      }
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ ok: false, error: 'db_error' });
+  }
+});
+
+// ===============================
+// تشغيل السيرفر
+// ===============================
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, ()=> console.log(`API on http://localhost:${PORT}`));
