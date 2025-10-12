@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>نموذج التقييم الأولي</title>
+<script src="/config.js"></script>
+
+  <!-- المكتبات: html2canvas + jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root{
+      --brand:#0e5a4a; --accent:#2aa38a; --primary:#1f2937; --bg:#f6f7fb;
+      --card:#ffffff; --muted:#9aa4b2; --border:#e5e7eb; --warn:#ef4444;
+      --score-red:#ef4444; --score-orange:#f59e0b; --score-blue:#2563eb; --score-green:#10b981;
+    }
+
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--primary);font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}
+    .container{max-width:1100px;margin:auto;padding:24px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 6px 20px rgba(20,20,20,.06);overflow:hidden}
+    .header{display:flex;gap:16px;align-items:center;padding:20px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,#ffffff 0,#f9fafb 100%)}
+    .logo{width:72px;height:72px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;color:var(--muted);font-size:12px;background:#fff}
+    .title h1{margin:0;font-size:22px;line-height:1.45}
+    .title h1 span{display:block}
+    .title p{margin:4px 0 0;color:var(--muted);font-size:14px}
+
+    .grid{display:grid;gap:14px}
+    .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    @media (max-width:800px){.g-2,.g-3{grid-template-columns:1fr}}
+
+    @media print{
+      html, body{ height:auto !important; overflow:visible !important; margin:0 !important; padding:0 !important; }
+      .footer-actions, .btn{ display:none !important; }
+      .grid{ gap:8px !important; }
+      .g-3{ grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+      .g-2{ grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+      .title h1{ font-size:20px !important; }
+      .section h2{ font-size:16px !important; margin-bottom:6px !important; }
+      .field .input, .field select{ font-size:13px !important; padding:4px 6px !important; line-height:1.35 !important; }
+      textarea[name="report"]{ min-height:150px !important; font-size:13px !important; line-height:1.35 !important; }
+      #recommendation, #recNotes{ font-size:11px !important; padding:4px 6px !important; }
+      #evaluatorName, #evaluatorTitle{ font-size:11px !important; padding:4px 6px !important; }
+      .metric{ grid-template-columns: 120px 1fr 60px !important; gap:5px !important; margin:3px 0 !important; page-break-inside: avoid; break-inside: avoid; }
+      .metric .label-fixed{ font-size:12px !important; height:24px !important; }
+      .metric .label-editable{ height:24px !important; }
+      .metric .label-editable .input--label{ height:24px !important; font-size:11px !important; padding:3px !important; }
+      .bar{ height:12px !important; }
+      .bar > span{ font-size:10px !important; padding-inline:2px !important; }
+      .score-input{ font-size:11px !important; padding:3px 5px !important; height:24px !important; }
+      .section{ padding:6px 8px !important; margin-bottom:4px !important; page-break-inside: avoid; break-inside: avoid; }
+      .section:last-child{ margin-bottom:0 !important; padding-bottom: 0 !important; }
+      .card{ box-shadow:none !important; border:1px solid var(--border); page-break-inside: avoid; break-inside: avoid; }
+      .card:last-child{ page-break-after: avoid; break-after: avoid; margin-bottom: 0 !important; padding-bottom: 0 !important; }
+      .title p{ display:none !important; }
+      .title h1 span{ display:inline !important; margin-left:8px !important; }
+      .metric .label-editable .input--label { border: none !important; background: transparent !important; padding-left: 0 !important; padding-right: 0 !important; }
+      .bar { border: none !important; }
+      .print-all-fields-row { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; gap: 8px !important; margin-bottom: 12px !important; white-space: nowrap !important; }
+      .print-all-fields-row .field { margin-bottom: 0 !important; margin-right: 0 !important; display: inline-block !important; vertical-align: top !important; }
+      .print-all-fields-row .field:nth-child(1) { flex: 4 1 0 !important; }
+      .print-all-fields-row .field:nth-child(2) { flex: 5 1 0 !important; }
+      .print-all-fields-row .field:nth-child(3) { flex: 1 1 0 !important; }
+      .print-all-fields-row .field:nth-child(4), .print-all-fields-row .field:nth-child(5) { flex: .4 1 0 !important; }
+      .print-all-fields-row .field label { display:block !important; margin-bottom:2px !important; font-size:10px !important; }
+      .print-all-fields-row .field .input, .print-all-fields-row .field select { width:100% !important; padding:4px 6px !important; font-size:13px !important; line-height:1.35 !important; }
+      .print-all-fields-row .field select { min-width:150px !important; }
+      .print-single-line, .print-second-line { display:none !important; }
+      #cvSection, #cvSection2 { display: none !important; }
+    }
+
+    .pdf-compact .grid{ gap:6px !important; }
+    .pdf-compact .g-3{ grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+    .pdf-compact .g-2{ grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+    .print-compact .grid{ gap:6px !important; }
+    .print-compact .g-3{ grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+    .print-compact .g-2{ grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+
+    .field{display:flex;flex-direction:column;gap:6px}
+    .field label{font-weight:700;font-size:13px}
+    .input, select, textarea{padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;font-size:14px;outline:none}
+    .input:read-only{background:#f8fafc;color:#6b7280}
+    textarea{min-height:140px;resize:vertical;width:100%}
+    .section{padding:16px 20px;border-top:1px dashed var(--border)}
+    .section h2{margin:0 0 10px;font-size:18px}
+
+    .metric{ display:grid; grid-template-columns:210px 1fr 110px; gap:10px;align-items:center;margin:8px 0; }
+    .metric .label-fixed{ font-weight:700;font-size:14px;color:var(--primary); height:40px;display:flex;align-items:center; }
+    .metric .label-editable{display:flex;align-items:center;height:40px}
+    .metric .label-editable .input--label{
+      width:100%;height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:#fff;
+      font-family: inherit;font-weight:700;font-size:14px;color:var(--primary);direction: rtl;text-align: right;outline:none;
+    }
+    .metric .label-editable .input--label::placeholder{color:var(--muted);font-weight:400}
+    .bar{height:26px;background:#eef2f7;border-radius:10px;position:relative;overflow:hidden;border:1px solid var(--border)}
+    .bar > span{ position:absolute;inset:0;width:0%;display:flex;align-items:center;justify-content:flex-end;padding-inline:8px;color:#ffffff;font-weight:800;transition:width .2s ease, background .2s ease; }
+    .score-input{direction:ltr;text-align:center;font-variant-numeric:tabular-nums;font-family: inherit;font-size:14px;color:var(--primary); border:1px solid var(--border) !important; border-radius:8px !important; padding:8px !important; background:#fff !important;}
+
+    .footer-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;padding:14px;border-top:1px solid var(--border);background:#fafafa}
+    .btn{border:none;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+    .btn.primary{background:var(--brand);color:#fff}
+    .btn.ghost{background:#fff;border:1px solid var(--border)}
+
+    *{-webkit-print-color-adjust:exact; print-color-adjust:exact}
+    @page{ size:A4; margin:8mm; marks: none; }
+    .section, .metric, .card { break-inside: avoid; page-break-inside: avoid }
+
+    .print-compact .container{ padding:0 }
+    .print-compact .card{ box-shadow:none; border:none }
+    .print-compact .header{ padding:10px 12px }
+    .print-compact .title h1{ font-size:17px; line-height:1.25 }
+    .print-compact .title p{ font-size:11px; margin-top:2px }
+    .print-compact .section{ padding:8px 12px }
+    .print-compact .field label{ font-size:11.5px }
+    .print-compact .input, .print-compact select, .print-compact textarea{ padding:7px 9px; font-size:12.5px; border-radius:8px }
+    .print-compact textarea{ min-height:90px }
+    .print-compact .metric{ grid-template-columns: 160px 1fr 80px; gap:6px; margin:4px 0 }
+    .print-compact .metric .label-fixed{ font-size:12.5px; height:30px }
+    .print-compact .metric .label-editable{ height:30px }
+    .print-compact .metric .label-editable .input--label{ height:30px; font-size:12.5px }
+    .print-compact .bar{ height:18px }
+    .print-compact .bar > span{ font-weight:700; padding-inline:4px; font-size:11.5px }
+
+    .pdf-compact .container{ padding:0 }
+    .pdf-compact .card{ box-shadow:none; border:none }
+    .pdf-compact .header{ padding:8px 10px }
+    .pdf-compact .title h1{ font-size:16px; line-height:1.2 }
+    .pdf-compact .section{ padding:6px 10px }
+    .pdf-compact .field label{ font-size:11px }
+    .pdf-compact .input, .pdf-compact select, .pdf-compact textarea{ padding:6px 8px; font-size:12px; border-radius:7px }
+    .pdf-compact textarea{ min-height:80px }
+    .pdf-compact .metric{ grid-template-columns:150px 1fr 75px; gap:6px; margin:4px 0 }
+    .pdf-compact .metric .label-fixed{ font-size:12px; height:28px }
+    .pdf-compact .metric .label-editable{ height:28px }
+    .pdf-compact .metric .label-editable .input--label{ height:28px; font-size:12px }
+    .pdf-compact .bar{ height:16px }
+    .pdf-compact .bar > span{ font-size:11px; padding-inline:4px }
+    .pdf-compact .footer-actions, .pdf-compact .btn{ display:none !important; }
+    .pdf-compact textarea[name="report"]{ min-height:60px !important; }
+
+    @media screen{ .footer-actions,.btn{ display:flex !important; } }
+
+    .sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0; }
+    .error-message { color: var(--warn); font-size: 12px; margin-top: 4px; display: none; }
+    .field.error .input, .field.error select, .field.error textarea { border-color: var(--warn); }
+    .field.error .error-message { display: block; }
+
+    .date-input { direction: ltr; text-align: left; font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+    .pdf-export-container { direction: rtl; font-family: "Cairo","Segoe UI",Tahoma,Arial,sans-serif; line-height: 1.4; }
+
+    @font-face {
+      font-family: 'Cairo';
+      src: local('Cairo'), local('Cairo-Regular'), url('https://fonts.gstatic.com/s/cairo/v17/SLXLc1nY6Hkvalrub46O59ZMaA.woff2') format('woff2');
+      unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC;
+      font-display: swap;
+    }
+
+    .print-single-line, .print-second-line { display:flex; flex-wrap:nowrap; gap:15px; margin-bottom:15px; }
+    .print-single-line .field, .print-second-line .field { flex:1; margin-bottom:0; }
+    .print-all-fields-row { display:none; flex-wrap:nowrap; gap:8px; margin-bottom:15px; }
+    .print-all-fields-row .field { flex:1; margin-bottom:0; }
+    @media screen { .print-all-fields-row { display:none; } }
+
+  @media screen {
+  .print-single-line { display:flex !important; gap:15px !important; margin-bottom:15px !important; }
+  .print-single-line .field { flex:1 !important; margin-bottom:0 !important; }
+  .date-container { width:100% !important; }
+  .date-input { width:100% !important; }
+}
+
+
+    /* ==== نص مطبوع بدل الحقول داخل نسخة PDF ==== */
+    .pdf-compact .print-value{
+      display:block;
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:6px 8px;
+      font-size:13px;
+      line-height:1.55;
+      background:#fff;
+      white-space:pre-wrap;
+      word-break:break-word;
+      min-height:24px;
+    }
+    /* منع أي قص للنص داخل نسخة PDF إن بقيت عناصر */
+    .pdf-compact input,
+.pdf-compact select,
+.pdf-compact textarea{
+  height:auto !important;
+  line-height:1.55 !important;
+  padding:6px 8px !important;
+  overflow:visible !important;
+}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <form id="evaluationForm" class="card" novalidate>
+      <div class="header">
+        <div class="logo">شعار</div>
+        <div class="title">
+          <h1>
+            <span>شركة صرح القابضة</span>
+            <span>إدارة الموارد البشرية</span>
+            <span>نموذج تقييم أولي</span>
+          </h1>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>البيانات العامة</h2>
+
+        <div class="print-all-fields-row">
+          <div class="field">
+            <label for="position-print">الوظيفة</label>
+            <select class="input" id="position-print" name="position-print" required>
+              <option value="" disabled selected>المنصب</option>
+              <option value="مستشار قانوني">مستشار قانوني</option>
+              <option value="مستشار مالي">مستشار مالي</option>
+              <option value="محاسب">محاسب</option>
+            </select>
+            <span class="error-message" id="position-print-err">يرجى اختيار المنصب</span>
+          </div>
+
+          <div class="field">
+            <label for="candidate-print">اسم المتقدم</label>
+            <select class="input" id="candidate-print" name="candidate-print" required>
+              <option value="" disabled selected>اختر الاسم</option>
+            </select>
+            <span class="error-message" id="candidate-print-err">يرجى اختيار اسم المتقدم</span>
+          </div>
+
+          <div class="field">
+            <label for="date-print">التاريخ</label>
+            <div class="date-container">
+              <input class="input date-input" type="date" id="date-print" name="date-print" required lang="en" />
+            </div>
+            <span class="error-message" id="date-print-err">يرجى تحديد تاريخ المقابلة</span>
+          </div>
+
+          <div class="field">
+            <label for="interviewNumber-print">رقم المقابلة العام</label>
+            <input class="input" id="interviewNumber-print" name="interviewNumber-print" placeholder="يُملأ تلقائياً" readonly required />
+          </div>
+
+          <div class="field">
+            <label for="jobNumber-print">رقم المقابلة الوظيفي</label>
+            <input class="input" id="jobNumber-print" name="jobNumber-print" placeholder="يُملأ تلقائياً" readonly required />
+          </div>
+        </div>
+
+        <div class="print-single-line">
+          <div class="field">
+            <label for="position">الوظيفة المتقدم لها</label>
+            <select class="input" id="position" name="position" required>
+              <option value="" disabled selected>اختر المنصب</option>
+              <option value="مستشار قانوني">مستشار قانوني</option>
+              <option value="مستشار مالي">مستشار مالي</option>
+              <option value="محاسب">محاسب</option>
+            </select>
+            <span class="error-message" id="position-err">يرجى اختيار المنصب</span>
+          </div>
+          <div class="field">
+            <label for="candidate">اسم المتقدم</label>
+            <select class="input" id="candidate" name="candidate" required>
+              <option value="" disabled selected>اختر الاسم</option>
+            </select>
+            <span class="error-message" id="candidate-err">يرجى إدخال اسم المتقدم</span>
+          </div>
+          <div class="field">
+            <label for="date">تاريخ المقابلة</label>
+            <div class="date-container">
+              <input class="input date-input" type="date" id="date" name="date" required lang="en" />
+            </div>
+            <span class="error-message" id="date-err">يرجى تحديد تاريخ المقابلة</span>
+          </div>
+        </div>
+
+        <div class="print-second-line">
+          <div class="field">
+            <label for="interviewNumber">رقم المقابلة العام</label>
+            <input class="input" type="text" id="interviewNumber" name="interviewNumber"
+                   inputmode="numeric" pattern="[0-9\u0660-\u0669]*"
+                   placeholder="يُملأ تلقائياً" readonly required />
+          </div>
+          <div class="field">
+            <label for="jobNumber">رقم المقابلة الوظيفي</label>
+            <input class="input" type="text" id="jobNumber" name="jobNumber"
+                   inputmode="numeric" pattern="[0-9\u0660-\u0669]*"
+                   placeholder="يُملأ تلقائياً" readonly required />
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="cvSection" style="display:none;">
+        <h2>السيرة الذاتية</h2>
+        <div class="grid g-2">
+          <div class="field">
+            <label>رابط السيرة الذاتية</label>
+            <a id="cvLink" class="btn ghost" href="#" target="_blank" rel="noopener">فتح السيرة الذاتية</a>
+            <div id="cvNote" class="error-message" style="display:none;">لا يوجد ملف سيرة ذاتية لهذا المرشح.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>التقييم (0 – 100)</h2>
+
+        <div class="metric" data-metric>
+          <div class="label-fixed">التقييم الفني</div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="tech" data-input="score" autocomplete="off" aria-label="درجة التقييم الفني"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-fixed">تقييم الذكاء</div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="iq" data-input="score" autocomplete="off" aria-label="درجة تقييم الذكاء"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-fixed">مهارات التواصل</div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="communication" data-input="score" autocomplete="off" aria-label="درجة مهارات التواصل"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-fixed">قابلية التطوير</div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="growth" data-input="score" autocomplete="off" aria-label="درجة قابلية التطوير"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-fixed">التربية والالتزام</div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="discipline" data-input="score" autocomplete="off" aria-label="درجة التربية والالتزام"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-editable">
+            <input class="input input--label" type="text" name="customLabel1" placeholder="نوع التقييم (مثال: قوة الشخصية)" autocomplete="off" aria-label="تسمية التقييم المخصص 1"/>
+          </div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="customScore1" data-input="score" autocomplete="off" aria-label="درجة التقييم المخصص 1"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-editable">
+            <input class="input input--label" type="text" name="customLabel2" placeholder="نوع التقييم (مثال: الابتكار)" autocomplete="off" aria-label="تسمية التقييم المخصص 2"/>
+          </div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="customScore2" data-input="score" autocomplete="off" aria-label="درجة التقييم المخصص 2"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-editable">
+            <input class="input input--label" type="text" name="customLabel3" placeholder="" autocomplete="off" aria-label="تسمية التقييم المخصص 3"/>
+          </div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="customScore3" data-input="score" autocomplete="off" aria-label="درجة التقييم المخصص 3"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-editable">
+            <input class="input input--label" type="text" name="customLabel4" placeholder="" autocomplete="off" aria-label="تسمية التقييم المخصص 4"/>
+          </div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="customScore4" data-input="score" autocomplete="off" aria-label="درجة التقييم المخصص 4"/>
+        </div>
+
+        <div class="metric" data-metric>
+          <div class="label-editable">
+            <input class="input input--label" type="text" name="customLabel5" placeholder="" autocomplete="off" aria-label="تسمية التقييم المخصص 5"/>
+          </div>
+          <div class="bar"><span>0%</span></div>
+          <input class="input score-input" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" name="customScore5" data-input="score" autocomplete="off" aria-label="درجة التقييم المخصص 5"/>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>التقرير</h2>
+        <textarea name="report" id="report" placeholder="اكتب ملخص الانطباع العام، القدرة على التعلم، وأي ملاحظات مهمة." aria-label="تقرير التقييم"></textarea>
+      </div>
+
+      <div class="section">
+        <h2>التوصية</h2>
+        <div class="grid g-2">
+          <div class="field">
+            <label for="recommendation">الاقتراح</label>
+            <select class="input" id="recommendation" name="recommendation" required>
+              <option value="accept">مقبول للتوظيف/التجربة</option>
+              <option value="hold">قيد المتابعة لاحقاً</option>
+              <option value="reject">مرفوض</option>
+            </select>
+            <span class="error-message" id="recommendation-err">يرجى اختيار الاقتراح</span>
+          </div>
+          <div class="field">
+            <label for="recNotes">ملاحظات إضافية</label>
+            <input class="input" id="recNotes" name="recNotes" placeholder="سبب القرار أو شروط التعاقد (إن وجدت)" />
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>بيانات المقيم</h2>
+        <div class="grid g-2">
+          <div class="field">
+            <label for="evaluatorName">اسم المقيم</label>
+            <input class="input" id="evaluatorName" name="evaluatorName" placeholder="اكتب اسمك" required />
+            <span class="error-message" id="evaluatorName-err">يرجى إدخال اسم المقيم</span>
+          </div>
+          <div class="field">
+            <label for="evaluatorTitle">منصب المقيم</label>
+            <input class="input" id="evaluatorTitle" name="evaluatorTitle" placeholder="اكتب منصبك" required />
+            <span class="error-message" id="evaluatorTitle-err">يرجى إدخال منصب المقيم</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-actions">
+        <button class="btn ghost" type="button" onclick="savePDF()">حفظ كـ PDF</button>
+        <button class="btn primary" type="submit">حفظ في قاعدة البيانات</button>
+        <button class="btn primary" type="button" onclick="window.print()">طباعة</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    // إعدادات عامة
+    window.__positionOrder = {};
+    window.API_BASE = 'http://127.0.0.1:4000';
+
+    // أدوات
+    function colorFor(v){ if (v <= 55) return 'var(--score-red)'; if (v <= 80) return 'var(--score-orange)'; if (v <= 95) return 'var(--score-blue)'; return 'var(--score-green)'; }
+    function clamp0_100(n){ return Math.max(0, Math.min(100, Number(n))); }
+    function numVal(v){ if (v===''||v==null||v===undefined) return null; const n=Number(v); return Number.isFinite(n)?n:null; }
+    function safeName(s){ return String(s||'').replace(/[\\/:*?"<>|]/g,'-').trim() || 'غير_مسمى'; }
+    function convertArabicToEnglishNumbers(str){ if (!str) return str; const map={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'}; return String(str).replace(/[٠-٩]/g, ch => map[ch] ?? ch); }
+    function formatDateToEnglish(dateString){ if (!dateString) return null; const cleaned=convertArabicToEnglishNumbers(dateString); if (/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) return cleaned; const d=new Date(cleaned); if (isNaN(d.getTime())) return null; const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,'0'); const da=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${da}`; }
+    function isValidDateFormat(dateString){ return /^\d{4}-\d{2}-\d{2}$/.test(convertArabicToEnglishNumbers(dateString)); }
+    function formatDateField(dateField){ if (!dateField.value) return; const formatted=formatDateToEnglish(dateField.value); if (formatted) { dateField.value = formatted; } }
+
+    function renderMetric(metric){
+      const input = metric.querySelector('input[data-input="score"]');
+      const barFill = metric.querySelector('.bar > span');
+      let v = parseInt(input.value, 10); if (isNaN(v)) v = 0;
+      v = Math.max(0, Math.min(100, v));
+      input.value = v;
+      barFill.style.width = v + '%';
+      barFill.style.background = colorFor(v);
+      barFill.textContent = v + '%';
+    }
+
+    function computeTotalsFromInputs(){
+      const scores = Array.from(document.querySelectorAll('input[data-input="score"]')).map(i => clamp0_100(Number(i.value||0)));
+      const sum = scores.reduce((a,b)=>a+b,0);
+      const avg = scores.length ? (sum / scores.length) : 0;
+      return { totalScoreRaw: Math.round(sum), avgScoreRaw: Math.round(avg) };
+    }
+
+    function setErrorState(field, hasError){
+      const fieldContainer = field.closest('.field') || field.closest('.metric') || null;
+      if (!fieldContainer) return;
+      const msg = fieldContainer.querySelector('.error-message');
+      if (hasError){
+        fieldContainer.classList.add('error');
+        field.setAttribute('aria-invalid','true');
+        if (msg){
+          if (!msg.id) msg.id = field.id ? (field.id + '-err') : ('err-' + Math.random().toString(36).slice(2));
+          field.setAttribute('aria-describedby', msg.id);
+        }
+      }else{
+        fieldContainer.classList.remove('error');
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-describedby');
+      }
+    }
+
+    function validateForm() {
+      let isValid = true;
+      const form = document.getElementById('evaluationForm');
+      const requiredFields = form.querySelectorAll('[required]');
+      requiredFields.forEach(field => {
+        const empty = !String(field.value||'').trim();
+        if (empty) { setErrorState(field,true); isValid=false; }
+        else { setErrorState(field,false); }
+      });
+      form.querySelectorAll('input[data-input="score"]').forEach(input => {
+        const v = parseInt(convertArabicToEnglishNumbers(input.value),10);
+        const bad = (isNaN(v) || v<0 || v>100);
+        setErrorState(input,bad);
+        if (bad) isValid=false;
+      });
+      ['date','date-print'].forEach(id=>{
+        const f = document.getElementById(id);
+        if (f && f.value){
+          const val = convertArabicToEnglishNumbers(f.value);
+          const ok = isValidDateFormat(val);
+          setErrorState(f,!ok);
+          if (!ok) isValid=false;
+        }
+      });
+
+      // ضمان وجود مرشّح/رقم مقابلة
+      const hasInterview =
+        (document.getElementById('interviewNumber')?.value ||
+         document.getElementById('interviewNumber-print')?.value ||
+         document.getElementById('candidate')?.value ||
+         document.getElementById('candidate-print')?.value || '').trim();
+      if (!hasInterview){
+        isValid = false;
+        alert('يجب اختيار مرشّح (أو تعبئة رقم المقابلة العام) قبل الحفظ.');
+      }
+      return isValid;
+    }
+
+    function buildPayload(){
+      const form = document.getElementById('evaluationForm');
+      const data = Object.fromEntries(new FormData(form).entries());
+
+      const candSelect = form.querySelector('#candidate') || form.querySelector('#candidate-print');
+      const candidateIdFromSelect = candSelect?.value ? String(candSelect.value).trim() : null;
+      const candidateName = (candSelect && candSelect.options[candSelect.selectedIndex])
+        ? candSelect.options[candSelect.selectedIndex].textContent.trim()
+        : (data.candidate || data['candidate-print'] || null);
+
+      const interviewNumberField = data.interviewNumber || data['interviewNumber-print'] || null;
+      const interviewNumber = interviewNumberField || candidateIdFromSelect || null;
+
+      const payload = {
+        interviewNumber,
+        jobNumber:       data.jobNumber || data['jobNumber-print'] || null,
+        date: formatDateToEnglish(data.date || data['date-print']),
+        candidateId: candidateIdFromSelect || null,
+        candidateName: candidateName || null,
+        position:  data.position  || data['position-print']  || null,
+        tech: numVal(data.tech),
+        iq: numVal(data.iq),
+        communication: numVal(data.communication),
+        growth: numVal(data.growth),
+        discipline: numVal(data.discipline),
+        customLabel1: data.customLabel1 || null,
+        customScore1: numVal(data.customScore1),
+        customLabel2: data.customLabel2 || null,
+        customScore2: numVal(data.customScore2),
+        customLabel3: data.customLabel3 || null,
+        customScore3: numVal(data.customScore3),
+        customLabel4: data.customLabel4 || null,
+        customScore4: numVal(data.customScore4),
+        customLabel5: data.customLabel5 || null,
+        customScore5: numVal(data.customScore5),
+        report: data.report || null,
+        recommendation: data.recommendation || null,
+        recNotes: data.recNotes || null,
+        evaluatorName: data.evaluatorName || null,
+        evaluatorTitle: data.evaluatorTitle || null
+      };
+      const totals = computeTotalsFromInputs();
+      payload.totalScoreRaw = totals.totalScoreRaw;
+      payload.avgScoreRaw   = totals.avgScoreRaw;
+      return payload;
+    }
+
+    // حفظ محلي
+    function saveToLocalStorage() {
+      try {
+        const formData = new FormData(document.getElementById('evaluationForm'));
+        const data = Object.fromEntries(formData.entries());
+        localStorage.setItem('evaluationFormData', JSON.stringify(data));
+      } catch (e) { console.error('فشل حفظ البيانات محلياً:', e); }
+    }
+    function loadFromLocalStorage() {
+      try {
+        const savedData = localStorage.getItem('evaluationFormData');
+        if (savedData) {
+          const data = JSON.parse(savedData);
+          const form = document.getElementById('evaluationForm');
+          Object.keys(data).forEach(key => {
+            const field = form.querySelector(`[name="${key}"]`);
+            if (field) {
+              if (field.type === 'checkbox' || field.type === 'radio') { field.checked = data[key]; }
+              else { field.value = data[key]; }
+              if (field.matches('input[data-input="score"]')) {
+                const metric = field.closest('[data-metric]');
+                if (metric) renderMetric(metric);
+              }
+              if (field.matches('#date, #date-print')) { formatDateField(field); }
+            }
+          });
+        }
+      } catch (e) { console.error('فشل تحميل البيانات المحلية:', e); }
+    }
+    function clearLocalStorage() { try { localStorage.removeItem('evaluationFormData'); } catch (e) { console.error('فشل مسح البيانات المحلية:', e); } }
+
+    // مزامنة حقلين
+    function syncTwoWay(mainField, mirrorField){
+      if (!mainField || !mirrorField) return;
+      ['input','change'].forEach(evt=>{
+        mainField.addEventListener(evt, ()=>{ mirrorField.value = mainField.value; });
+        mirrorField.addEventListener(evt, ()=>{ mainField.value = mirrorField.value; });
+      });
+    }
+    function setupSync(){
+      const pairs = [
+        ['position', 'position-print'],
+        ['candidate', 'candidate-print'],
+        ['date', 'date-print'],
+        ['interviewNumber', 'interviewNumber-print'],
+        ['jobNumber', 'jobNumber-print']
+      ];
+      pairs.forEach(([a,b])=>{
+        const A = document.querySelector(`[name="${a}"]`);
+        const B = document.querySelector(`[name="${b}"]`);
+        syncTwoWay(A,B);
+      });
+    }
+
+    /* === مزامنة كل القيم بين أصل ونسخة (للتصدير) === */
+    function syncFormValues(srcRoot, dstRoot){
+      const src = srcRoot.querySelectorAll('input, select, textarea');
+      const dst = dstRoot.querySelectorAll('input, select, textarea');
+      src.forEach((s, i) => {
+        const d = dst[i];
+        if(!d) return;
+        if(s.tagName === 'INPUT'){
+          if(s.type === 'checkbox' || s.type === 'radio'){ d.checked = s.checked; }
+          else{ d.value = s.value; }
+        }else if(s.tagName === 'SELECT'){
+          d.selectedIndex = s.selectedIndex;
+          Array.from(d.options).forEach((o, idx)=> o.selected = (idx === s.selectedIndex));
+        }else if(s.tagName === 'TEXTAREA'){
+          d.value = s.value;
+        }
+      });
+    }
+
+    // استبدال الحقول بنص ملتف في نسخة PDF
+    function replaceControlsWithText(root){
+      root.querySelectorAll('input, select').forEach(el=>{
+        if (el.type === 'button' || el.type === 'submit') return;
+        let val = '';
+        if (el.tagName === 'SELECT'){
+          const opt = el.options[el.selectedIndex];
+          val = opt ? opt.textContent.trim() : '';
+        } else {
+          val = (el.value ?? '').toString();
+        }
+        const div = document.createElement('div');
+        div.className = 'print-value';
+        div.textContent = val;
+        el.parentNode.replaceChild(div, el);
+      });
+      root.querySelectorAll('textarea').forEach(el=>{
+        const div = document.createElement('div');
+        div.className = 'print-value';
+        div.style.whiteSpace = 'pre-wrap';
+        div.textContent = (el.value ?? '').toString();
+        el.parentNode.replaceChild(div, el);
+      });
+    }
+
+    /* === تعبئة فورية للأرقام عند اختيار المرشّح === */
+    function setInterviewAndJobFromSelect() {
+      const sel = document.getElementById('candidate') || document.getElementById('candidate-print');
+      if (!sel || !sel.value) return;
+      const candId = String(sel.value).trim();
+
+      ['interviewNumber','interviewNumber-print'].forEach(id=>{
+        const el=document.getElementById(id);
+        if (el && !el.value) el.value = candId;
+      });
+
+      const pos =
+        document.getElementById('position')?.value ||
+        document.getElementById('position-print')?.value || '';
+      try {
+        const map = window.__positionOrder?.[pos];
+        const order = map ? map[candId] : null;
+        if (order) {
+          const formatted = String(order).padStart(3,'0');
+          ['jobNumber','jobNumber-print'].forEach(id=>{
+            const el=document.getElementById(id);
+            if (el && !el.value) el.value = formatted;
+          });
+        }
+      } catch(_) {}
+    }
+
+    /* ==== حفظ كـ PDF: صفحة واحدة، دقة عالية ==== */
+    async function savePDF(){
+      try{
+        if (!validateForm()) { alert('يرجى تصحيح الأخطاء في النموذج قبل الحفظ'); return; }
+
+        const interviewNumber = safeName(document.querySelector('[name="interviewNumber"], [name="interviewNumber-print"]')?.value || 'عام');
+        const jobNumber       = safeName(document.querySelector('[name="jobNumber"], [name="jobNumber-print"]')?.value || 'وظيفي');
+        const candidate       = safeName((()=>{ const c = document.querySelector('#candidate, #candidate-print'); return c && c.options[c.selectedIndex] ? c.options[c.selectedIndex].textContent : c?.value; })() || 'مرشح');
+        const position        = safeName(document.querySelector('[name="position"], [name="position-print"]')?.value  || 'منصب');
+        const fileName        = `${interviewNumber} - ${jobNumber} - ${candidate} - ${position}.pdf`;
+
+        const sourceCard = document.querySelector('.card');
+        const cloneCard  = sourceCard.cloneNode(true);
+
+        syncFormValues(sourceCard, cloneCard);
+
+        cloneCard.querySelectorAll('[data-metric]').forEach(m=>{
+          const inp = m.querySelector('input[data-input="score"]');
+          const sp  = m.querySelector('.bar > span');
+          if(!inp || !sp) return;
+          let v = parseInt(inp.value,10); if(isNaN(v)) v=0;
+          v = Math.max(0, Math.min(100, v));
+          sp.style.width = v + '%';
+          sp.style.background = (v<=55?'var(--score-red)':v<=80?'var(--score-orange)':v<=95?'var(--score-blue)':'var(--score-green)');
+          sp.textContent = v + '%';
+        });
+
+        replaceControlsWithText(cloneCard);
+
+        const exportContainer = document.createElement('div');
+        exportContainer.className = 'pdf-export-container pdf-compact';
+        exportContainer.style.position = 'fixed';
+        exportContainer.style.top = '0';
+        exportContainer.style.left = '-100000px';
+        exportContainer.style.width = '210mm';
+        exportContainer.style.height = '297mm';
+        exportContainer.style.padding = '8mm';
+        exportContainer.style.boxSizing = 'border-box';
+        exportContainer.style.backgroundColor = '#ffffff';
+        exportContainer.appendChild(cloneCard);
+        document.body.appendChild(exportContainer);
+
+        const footerActions = exportContainer.querySelector('.footer-actions');
+        if (footerActions) footerActions.style.display = 'none';
+
+        if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch{} }
+
+        const canvas = await html2canvas(exportContainer, {
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          scale: Math.max(3, Math.ceil(window.devicePixelRatio * 2)),
+          scrollX: 0, scrollY: 0,
+          windowWidth:  exportContainer.scrollWidth,
+          windowHeight: exportContainer.scrollHeight
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const jsPDFCtor = (window.jsPDF || (window.jspdf && window.jspdf.jsPDF));
+        if (!jsPDFCtor) { alert('jsPDF غير محمّل'); exportContainer.remove(); return; }
+
+        const pdf = new jsPDFCtor({ unit: 'mm', format: 'a4', orientation: 'p', compress: false });
+        const pageWidth  = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+
+        let imgW = pageWidth;
+        let imgH = (canvas.height * imgW) / canvas.width;
+
+        if (imgH > pageHeight) {
+          const factor = pageHeight / imgH;
+          imgH = pageHeight;
+          imgW = imgW * factor;
+        }
+
+        const x = (pageWidth - imgW) / 2;
+        const y = 0;
+
+        pdf.addImage(imgData, 'PNG', x, y, imgW, imgH, undefined, 'FAST');
+        pdf.save(fileName);
+        exportContainer.remove();
+      }catch(e){
+        console.error(e);
+        alert('تعذّر إنشاء PDF: ' + e.message);
+      }
+    }
+    window.savePDF = savePDF;
+
+    // الحفظ في قاعدة البيانات
+    async function saveToDB(){
+      try{
+        const API_BASE = window.API_BASE || (location.origin.startsWith('http') ? location.origin : '');
+        if (!validateForm()) { return; }
+
+        const body = buildPayload();
+        const ctrl = new AbortController();
+        const to = setTimeout(()=>ctrl.abort('timeout'), 12000);
+
+        const res = await fetch(`${API_BASE}/api/evaluations`, {
+          method: 'POST',
+          headers: { 'Content-Type':'application/json' },
+          body: JSON.stringify(body),
+          signal: ctrl.signal
+        }).finally(()=>clearTimeout(to));
+
+        const raw = await res.text();
+        let data; try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+
+        if (!res.ok || (data && data.ok === false)) {
+          const msg =
+            (data && (data.message || data.error)) ||
+            (data && data.errors && JSON.stringify(data.errors)) ||
+            `HTTP ${res.status}`;
+          throw new Error(msg);
+        }
+
+        alert('تم الحفظ بنجاح' + (data && data.id ? `. رقم السجل: ${data.id}` : ''));
+        try { localStorage.removeItem('evaluationFormData'); } catch(_) {}
+      }catch(err){
+        console.error(err);
+        alert('خطأ اتصال بالـ API: ' + err.message);
+      }
+    }
+    window.saveToDB = saveToDB;
+
+    // أحداث الطباعة لتصغير الهوامش وقت الطباعة
+    (function(){
+      const add = ()=>document.documentElement.classList.add('print-compact');
+      const remove = ()=>document.documentElement.classList.remove('print-compact');
+      if (window.matchMedia) {
+        const mq = window.matchMedia('print');
+        if(mq.addEventListener) mq.addEventListener('change', e=> e.matches ? add() : remove());
+        else if(mq.addListener) mq.addListener(e=> e.matches ? add() : remove());
+      }
+      window.addEventListener('beforeprint', add);
+      window.addEventListener('afterprint', remove);
+      window.__addPrintCompact = add;
+      window.__removePrintCompact = remove;
+    })();
+
+    // تشغيل ما يعتمد على DOM
+    window.addEventListener('DOMContentLoaded', ()=>{
+      const formEl = document.getElementById('evaluationForm');
+
+      document.querySelectorAll('[data-metric]').forEach(renderMetric);
+
+      formEl.addEventListener('input', function(e) {
+        if (e.target.matches('input[data-input="score"]')) {
+          const metric = e.target.closest('[data-metric]');
+          if (metric) renderMetric(metric);
+          saveToLocalStorage();
+        }
+        if (e.target.matches('input[inputmode="numeric"], input[type="number"]')) {
+          const prevPos = e.target.selectionStart;
+          e.target.value = convertArabicToEnglishNumbers(e.target.value);
+          if (e.target.setSelectionRange) e.target.setSelectionRange(prevPos, prevPos);
+        }
+      });
+      formEl.addEventListener('blur', function(e) {
+        if (e.target.matches('input[data-input="score"]')) {
+          const metric = e.target.closest('[data-metric]');
+          if (metric) renderMetric(metric);
+        }
+      }, true);
+
+      formEl.addEventListener('submit', (e)=>{ e.preventDefault(); saveToDB(); });
+
+      loadFromLocalStorage();
+      setupSync();
+      document.querySelectorAll('#date, #date-print').forEach(dateField => {
+        dateField.addEventListener('input', function() { this.value = convertArabicToEnglishNumbers(this.value); });
+        dateField.addEventListener('blur', function() { formatDateField(this); });
+        formatDateField(dateField);
+      });
+    });
+  </script>
+
+  <!-- 🧩 أدوات فتح/تطبيع السيرة الذاتية الذكية -->
+  <script>
+    function isAbsoluteUrl(u){ return /^https?:\/\//i.test(u) || u.startsWith('data:') || u.startsWith('blob:'); }
+    function normalizeCVLink(linkRaw, API_BASE){
+      if(!linkRaw) return '';
+      const link = String(linkRaw).trim();
+      if (!link) return '';
+      if (isAbsoluteUrl(link)) return link;
+      if (link.startsWith('/')) return (API_BASE.replace(/\/+$/,'') + link);
+      return API_BASE.replace(/\/+$/,'') + '/uploads/' + encodeURIComponent(link);
+    }
+    async function headLooksLikeFile(url){
+      try{
+        const res = await fetch(url, { method:'HEAD' });
+        if(!res.ok) return false;
+        const ct = (res.headers.get('content-type')||'').toLowerCase();
+        return !ct.includes('text/html');
+      }catch{ return false; }
+    }
+    async function openCVViaBlob(url){
+      try{
+        const res = await fetch(url);
+        if(!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ct = (res.headers.get('content-type')||'').toLowerCase();
+        if (ct.includes('text/html')){
+          alert('الرابط يعيد HTML (غالباً index.html). تحقق من مسار الملف وطريقة تقديمه على الخادم.');
+          return;
+        }
+        const blob = await res.blob();
+        const obj = URL.createObjectURL(blob);
+        window.open(obj, '_blank', 'noopener');
+        setTimeout(()=>URL.revokeObjectURL(obj), 60000);
+      }catch(e){
+        console.error('openCVViaBlob error:', e);
+        alert('تعذّر فتح السيرة الذاتية. تحقق من صلاحية الرابط وCORS من جهة الخادم.');
+      }
+    }
+    async function openCVSmart(finalUrl){
+      try{
+        const w = window.open(finalUrl, '_blank', 'noopener');
+        if (!w || w.closed || typeof w.closed === 'undefined'){
+          await openCVViaBlob(finalUrl);
+          return;
+        }
+        const headOk = await headLooksLikeFile(finalUrl);
+        if (!headOk){
+          try{ w.close(); }catch(_){}
+          await openCVViaBlob(finalUrl);
+        }
+      }catch(e){
+        console.warn('openCVSmart fallback to blob due to:', e);
+        await openCVViaBlob(finalUrl);
+      }
+    }
+  </script>
+
+  <!-- 🧩 تكامل FIRST -->
+  <script>
+  (function(){
+    const API_BASE = (typeof window.API_BASE !== 'undefined' && window.API_BASE)
+      ? window.API_BASE
+      : (location.origin.startsWith('http') ? location.origin : '');
+
+    function getLocalPositionsFallback(){
+      const sel = document.getElementById('position');
+      if(!sel) return [];
+      return Array.from(sel.querySelectorAll('option:not([disabled])'))
+        .map(o => (o.value || o.textContent).trim()).filter(Boolean);
+    }
+
+    function resetCandidatesAndNumbers(){
+      ['candidate','candidate-print'].forEach(id=>{
+        const sel = document.getElementById(id);
+        if(!sel) return;
+        sel.innerHTML = '<option value="" disabled selected>اختر الاسم</option>';
+      });
+      ['interviewNumber','jobNumber','interviewNumber-print','jobNumber-print']
+        .forEach(id=>{ const el = document.getElementById(id); if(el) el.value=''; });
+      const cv1 = document.getElementById('cvSection'); if (cv1) cv1.style.display='none';
+      const cv2 = document.getElementById('cvSection2'); if (cv2) cv2.style.display='none';
+    }
+
+    async function fetchJSON(url, opts={}){
+      const ctrl = new AbortController();
+      const t = setTimeout(()=>ctrl.abort('timeout'), 12000);
+      try{
+        const res = await fetch(url, {
+          method: 'GET',
+          mode: 'cors',
+          headers: { 'Accept':'application/json' },
+          signal: ctrl.signal,
+          ...opts
+        });
+        const ct = res.headers.get('content-type') || '';
+        const raw = ct.includes('application/json') ? await res.json() : await res.text();
+        if(!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (raw && typeof raw==='object' && 'data' in raw) ? raw.data : raw;
+        return data;
+      }catch(err){ throw err; }finally{ clearTimeout(t); }
+    }
+
+    async function loadPositions(){
+      try{
+        const data = await fetchJSON(`${API_BASE}/api/first/positions`);
+        const list = Array.isArray(data) ? data : (data.positions || data.items || []);
+        const positions = list.map(p => String(p?.name ?? p?.title ?? p ?? '')).filter(Boolean);
+        if(!positions.length) throw new Error('Empty positions');
+
+        ['position','position-print'].forEach(id=>{
+          const sel = document.getElementById(id);
+          if(!sel) return;
+          sel.querySelectorAll('option:not([disabled])').forEach(o=>o.remove());
+          positions.forEach(txt=>{
+            const opt = document.createElement('option');
+            opt.value = txt; opt.textContent = txt;
+            sel.appendChild(opt);
+          });
+        });
+      }catch(e){
+        const fallback = getLocalPositionsFallback();
+        if(!fallback.length){
+          console.warn('تعذر جلب قائمة المناصب.', e);
+          return;
+        }
+        ['position','position-print'].forEach(id=>{
+          const sel = document.getElementById(id);
+          if(!sel) return;
+          sel.querySelectorAll('option:not([disabled])').forEach(o=>o.remove());
+          fallback.forEach(txt=>{
+            const opt = document.createElement('option');
+            opt.value = txt; opt.textContent = txt;
+            sel.appendChild(opt);
+          });
+        });
+      }
+    }
+
+    function buildPositionOrder(positionName, items){
+      const orderMap = {};
+      items.forEach((c, i)=>{
+        const id   = String(c.id ?? c.candidate_id ?? c._id ?? '').trim();
+        if(!id) return;
+        const orderFromApi = Number(c.job_number ?? c.jobNumber ?? c.order);
+        const order = Number.isFinite(orderFromApi) ? orderFromApi : (i + 1);
+        orderMap[id] = order;
+      });
+      window.__positionOrder[positionName] = orderMap;
+    }
+
+    function setJobNumberByPosition(positionName, candidateId){
+      try{
+        const map = window.__positionOrder?.[positionName];
+        const order = map ? map[candidateId] : null;
+        if (!order) return;
+        const formatted = String(order).padStart(3, '0');
+        ['jobNumber','jobNumber-print'].forEach(id=>{
+          const el = document.getElementById(id);
+          if(el) el.value = formatted;
+        });
+      }catch(e){}
+    }
+
+    async function loadCandidatesForPosition(positionName){
+      resetCandidatesAndNumbers();
+      if(!positionName) return;
+      try{
+        const data = await fetchJSON(`${API_BASE}/api/first/candidates?position=${encodeURIComponent(positionName)}`);
+        const items = Array.isArray(data) ? data : (data.items || data.candidates || data.data || []);
+        const sels = ['candidate','candidate-print'].map(id=>document.getElementById(id)).filter(Boolean);
+
+        items.forEach(c=>{
+          const id   = String(c.id ?? c.candidate_id ?? c._id ?? '').trim();
+          const name = String(c.candidate_name ?? c.name ?? c.full_name ?? '').trim();
+          if(!id || !name) return;
+          sels.forEach(sel=>{
+            const opt = document.createElement('option');
+            opt.value = id; opt.textContent = name;
+            sel.appendChild(opt);
+          });
+        });
+
+        buildPositionOrder(positionName, items);
+        if (!items.length){
+          console.info('لا توجد أسماء لهذا المنصب.');
+        }
+      }catch(e){
+        alert('تعذر جلب الأسماء لهذا المنصب. تحقق من API/CORS.');
+      }
+    }
+
+    async function fillInterviewJobAndCV(candidateId){
+      if(!candidateId) return;
+      try{
+        const resp = await fetchJSON(`${API_BASE}/api/first/candidate/${encodeURIComponent(candidateId)}`);
+        const d = (resp && typeof resp==='object' && 'data' in resp) ? resp.data : resp;
+
+        const interview = d.interview_number ?? d.interviewNumber ?? d.int_no ?? '';
+        ['interviewNumber','interviewNumber-print'].forEach(id=>{
+          const el = document.getElementById(id);
+          if (el) el.value = interview || el.value;
+        });
+
+        const pos =
+          document.getElementById('position')?.value ||
+          document.getElementById('position-print')?.value || '';
+        const candId = String(candidateId).trim();
+        setJobNumberByPosition(pos, candId);
+
+        const linkRaw  = d.cv_url || d.resume_url || d.cv || d.resume || d.file_url || d.cvLink || d.file || '';
+        let finalUrl   = normalizeCVLink(linkRaw, API_BASE);
+        const buildCVUrl = id => API_BASE.replace(/\/+$/,'') + '/api/first/cv/' + encodeURIComponent(id);
+        if (!finalUrl) finalUrl = buildCVUrl(candidateId);
+
+        const cvSec  = document.getElementById('cvSection');
+        const cvLink = document.getElementById('cvLink');
+        const cvNote = document.getElementById('cvNote');
+        if (cvSec) cvSec.style.display = '';
+
+        window.__lastCVUrl = finalUrl || null;
+
+        let exists = true;
+        try {
+          const head = await fetch(finalUrl, { method: 'HEAD' });
+          exists = head.ok;
+        } catch { exists = true; }
+
+        if (cvLink && finalUrl && exists){
+          cvLink.style.display = '';
+          cvLink.textContent = 'فتح السيرة الذاتية';
+          cvLink.href   = finalUrl;
+          cvLink.target = '_blank';
+          cvLink.rel    = 'noopener';
+          cvLink.onclick = null;
+          if (cvNote) cvNote.style.display = 'none';
+        } else {
+          if (cvLink){
+            cvLink.removeAttribute('href');
+            cvLink.style.display = 'none';
+          }
+          if (cvNote) cvNote.style.display = '';
+        }
+      }catch(e){
+        console.error('fillInterviewJobAndCV error:', e);
+        alert('تعذر جلب بيانات المرشح.');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async ()=>{
+      await loadPositions();
+
+      const posEls = ['position','position-print'].map(id=>document.getElementById(id)).filter(Boolean);
+      posEls.forEach(sel=>{
+        sel.addEventListener('change', ()=> loadCandidatesForPosition(sel.value));
+        if (sel.value && !sel.disabled) loadCandidatesForPosition(sel.value);
+      });
+
+      const candEls = ['candidate','candidate-print'].map(id=>document.getElementById(id)).filter(Boolean);
+      candEls.forEach(sel=>{
+        sel.addEventListener('change', ()=>{
+          setInterviewAndJobFromSelect(); // تعبئة فورية
+          const id = sel.value;
+          if(!id) return;
+          fillInterviewJobAndCV(id);      // تكملة (CV + تأكيد الأرقام)
+        });
+      });
+
+      window.__testFirstAPI = async function(){
+        try{ console.log('TEST positions: ', await fetchJSON(`${API_BASE}/api/first/positions`)); }catch(e){ console.error('TEST positions error', e); }
+        const posEl = document.getElementById('position');
+        if (posEl && posEl.value){
+          try{ console.log('TEST candidates:', await fetchJSON(`${API_BASE}/api/first/candidates?position=${encodeURIComponent(posEl.value)}`)); }catch(e){ console.error('TEST candidates error', e); }
+        }
+      };
+    });
+  })();
+  </script>
+
+</body>
+</html>

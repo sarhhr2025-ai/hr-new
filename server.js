@@ -1,25 +1,39 @@
+// server.js
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import { Pool } from 'pg';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
+// ====== مسارات محلية للملفات ======
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
+
+// ====== اتصال قاعدة البيانات ======
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // تفعيل SSL تلقائياً خارج التطوير المحلي
+  ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false }
+});
+
+// ====== إعداد التطبيق ======
 const app = express();
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 // ---------- CORS ----------
 const corsOpts = {
-  origin: process.env.ALLOW_ORIGIN ? process.env.ALLOW_ORIGIN.split(',') : true,
+  origin: process.env.ALLOW_ORIGIN
+    ? process.env.ALLOW_ORIGIN.split(',').map(s => s.trim())
+    : true, // same-origin OK
   credentials: true,
 };
 app.use(cors(corsOpts));
-// preflight (اختياري لكنه مفيد)
 app.options('*', cors(corsOpts));
 
 app.use(express.json({ limit: '10mb' }));
 
-// Health check
+// ====== Health check ======
 app.get('/health', (_, res) => res.json({ ok: true }));
 
 // ===============================
@@ -65,7 +79,7 @@ app.post('/api/first', upload.single('cvFile'), async (req, res) => {
   }
 });
 
-// تنزيل/عرض ملف السيرة الذاتية
+// تنزيل/عرض ملف السيرة الذاتية (GET + HEAD)
 app.get('/api/first/cv/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -81,12 +95,37 @@ app.get('/api/first/cv/:id', async (req, res) => {
     }
 
     res.setHeader('Content-Type', rows[0].cv_mime || 'application/pdf');
-    // inline ليفتح داخل المتصفح (تبويب جديد لو target=_blank)
     res.setHeader('Content-Disposition', `inline; filename="${rows[0].cv_filename || 'cv.pdf'}"`);
+    // تخفيف إعادة التحميل:
+    res.setHeader('Cache-Control', 'private, max-age=300');
+
     res.send(rows[0].cv_file);
   } catch (err) {
     console.error(err);
     res.status(500).send('server_error');
+  }
+});
+
+// دعم HEAD للـ CV (الفحص السريع من الواجهة)
+app.head('/api/first/cv/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) return res.status(400).end();
+
+    const { rows } = await pool.query(
+      `SELECT cv_filename, cv_mime FROM public.first WHERE id = $1`,
+      [id]
+    );
+
+    if (!rows.length) return res.status(404).end();
+
+    res.setHeader('Content-Type', rows[0].cv_mime || 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${rows[0].cv_filename || 'cv.pdf'}"`);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.status(200).end();
+  } catch (e) {
+    console.error(e);
+    res.status(500).end();
   }
 });
 
@@ -109,7 +148,6 @@ app.post('/api/evaluations', async (req, res) => {
 
     await client.query('BEGIN');
 
-    // اجلب سطر المرشح واحسب ترتيبه داخل المنصب (job_number)
     const firstId = Number(b.interviewNumber);
     const qFirst = `
       SELECT
@@ -125,7 +163,6 @@ app.post('/api/evaluations', async (req, res) => {
 
     const frow = rFirst.rows[0];
 
-    // لو وصل jobNumber من الواجهة نستخدمه، وإلا نأخذ المحسوب
     const computedJob = Number(frow.job_number);
     const jobNumber =
       (b.jobNumber !== undefined && b.jobNumber !== null && String(b.jobNumber).trim() !== '')
@@ -138,7 +175,6 @@ app.post('/api/evaluations', async (req, res) => {
 
     const I = (v)=> (v===null||v===undefined||v===''? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
-    // الإدراج مع job_number (NOT NULL)
     const qIns = `
       INSERT INTO public.evaluations (
         interview_number, interview_date, candidate, "position", job_number,
@@ -283,7 +319,30 @@ app.get('/api/first/candidate/:id', async (req, res) => {
 });
 
 // ===============================
+// تقديم الواجهات كملفات ثابتة + config.js + روابط ودّية
+// ===============================
+const publicDir = path.join(__dirname, 'public');
+app.use(express.static(publicDir));
+
+// config.js لتعيين API_BASE أوتوماتيكياً
+app.get('/config.js', (req, res) => {
+  res
+    .type('application/javascript')
+    .send(`window.API_BASE='${req.protocol}://${req.get('host')}';`);
+});
+
+// روابط ودّية:
+app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')));
+app.get('/index', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+
+// الصفحة الرئيسية
+app.get('/', (_req, res) => res.redirect('/index'));
+
+// 404 بسيط للـ API
+app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' }));
+
+// ===============================
 // تشغيل السيرفر
 // ===============================
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, ()=> console.log(`API on http://localhost:${PORT}`));
+app.listen(PORT, ()=> console.log(`API/UI on http://localhost:${PORT}`));
