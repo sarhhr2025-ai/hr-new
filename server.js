@@ -14,20 +14,34 @@ const __dirname  = path.dirname(__filename);
 // ====== اتصال قاعدة البيانات ======
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  // تفعيل SSL تلقائياً خارج التطوير المحلي
-  ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false }
+  ssl: process.env.DATABASE_URL?.includes('localhost')
+    ? false
+    : { rejectUnauthorized: false }
 });
 
 // ====== إعداد التطبيق ======
 const app = express();
 
-// ---------- CORS ----------
+// ---------- CORS (معدل ليعمل داخل الشبكة) ----------
+const allowList = [
+  /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+  /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+  /^http:\/\/172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+  /^http:\/\/localhost(:\d+)?$/,
+  /^http:\/\/127\.0\.0\.1(:\d+)?$/
+];
+
 const corsOpts = {
-  origin: process.env.ALLOW_ORIGIN
-    ? process.env.ALLOW_ORIGIN.split(',').map(s => s.trim())
-    : true, // same-origin OK
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true); // طلب من نفس الجهاز أو بدون Origin
+    const ok = allowList.some(re => re.test(origin));
+    cb(null, ok);
+  },
   credentials: true,
+  methods: ['GET', 'POST', 'HEAD', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 };
+
 app.use(cors(corsOpts));
 app.options('*', cors(corsOpts));
 
@@ -96,9 +110,7 @@ app.get('/api/first/cv/:id', async (req, res) => {
 
     res.setHeader('Content-Type', rows[0].cv_mime || 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${rows[0].cv_filename || 'cv.pdf'}"`);
-    // تخفيف إعادة التحميل:
     res.setHeader('Cache-Control', 'private, max-age=300');
-
     res.send(rows[0].cv_file);
   } catch (err) {
     console.error(err);
@@ -106,7 +118,7 @@ app.get('/api/first/cv/:id', async (req, res) => {
   }
 });
 
-// دعم HEAD للـ CV (الفحص السريع من الواجهة)
+// دعم HEAD للـ CV
 app.head('/api/first/cv/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -136,9 +148,8 @@ app.post('/api/evaluations', async (req, res) => {
   const client = await pool.connect();
   try {
     const b = req.body ?? {};
-
     const need = (k,msg)=>{ if(!b[k] || String(b[k]).trim()==='') throw new Error(msg); };
-    need('interviewNumber','interviewNumber مطلوب');       // = first.id
+    need('interviewNumber','interviewNumber مطلوب');
     need('date','date مطلوب (YYYY-MM-DD)');
     need('recommendation','recommendation مطلوب (accept/hold/reject)');
 
@@ -147,13 +158,12 @@ app.post('/api/evaluations', async (req, res) => {
     }
 
     await client.query('BEGIN');
-
     const firstId = Number(b.interviewNumber);
     const qFirst = `
       SELECT
-        f.id                                 AS interview_number,
-        f.candidate_name                     AS candidate_name,
-        f.position_name                      AS position_name,
+        f.id AS interview_number,
+        f.candidate_name,
+        f.position_name,
         ROW_NUMBER() OVER (PARTITION BY f.position_name ORDER BY f.id) AS job_number
       FROM public.first f
       WHERE f.id = $1
@@ -162,7 +172,6 @@ app.post('/api/evaluations', async (req, res) => {
     if (!rFirst.rows.length) throw new Error('interviewNumber غير موجود في جدول first');
 
     const frow = rFirst.rows[0];
-
     const computedJob = Number(frow.job_number);
     const jobNumber =
       (b.jobNumber !== undefined && b.jobNumber !== null && String(b.jobNumber).trim() !== '')
@@ -170,11 +179,10 @@ app.post('/api/evaluations', async (req, res) => {
         : computedJob;
 
     if (!Number.isFinite(jobNumber)) {
-      throw new Error('تعذر تحديد job_number (من الطلب أو عبر الحساب)');
+      throw new Error('تعذر تحديد job_number');
     }
 
     const I = (v)=> (v===null||v===undefined||v===''? null : Number.isFinite(Number(v)) ? Number(v) : null);
-
     const qIns = `
       INSERT INTO public.evaluations (
         interview_number, interview_date, candidate, "position", job_number,
@@ -212,15 +220,13 @@ app.post('/api/evaluations', async (req, res) => {
       b.evaluatorName ?? null,
       b.evaluatorTitle ?? null
     ];
-
     const { rows } = await client.query(qIns, params);
     await client.query('COMMIT');
     res.status(201).json({ ok:true, id: rows[0].id });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
     console.error(err);
-    const code = err?.code === '23503' ? 409 : 400;
-    res.status(code).json({ ok:false, error: String(err.message || 'bad_request') });
+    res.status(400).json({ ok:false, error: String(err.message || 'bad_request') });
   } finally {
     client.release();
   }
@@ -246,8 +252,6 @@ app.get('/api/evaluations', async (_req,res)=>{
 // ===============================
 // 3) APIs لواجهة first
 // ===============================
-
-// جلب قائمة المناصب
 app.get('/api/first/positions', async (_req, res) => {
   try {
     const { rows } = await pool.query(
@@ -263,7 +267,6 @@ app.get('/api/first/positions', async (_req, res) => {
   }
 });
 
-// جلب مرشحي منصب معيّن
 app.get('/api/first/candidates', async (req, res) => {
   try {
     const pos = (req.query.position || '').trim();
@@ -282,7 +285,6 @@ app.get('/api/first/candidates', async (req, res) => {
   }
 });
 
-// جلب بيانات مرشح محدد (مع رابط CV)
 app.get('/api/first/candidate/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -331,11 +333,8 @@ app.get('/config.js', (req, res) => {
     .send(`window.API_BASE='${req.protocol}://${req.get('host')}';`);
 });
 
-// روابط ودّية:
 app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')));
 app.get('/index', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
-
-// الصفحة الرئيسية
 app.get('/', (_req, res) => res.redirect('/index'));
 
 // 404 بسيط للـ API
@@ -345,4 +344,4 @@ app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' 
 // تشغيل السيرفر
 // ===============================
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, ()=> console.log(`API/UI on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`API/UI on http://localhost:${PORT}`));
