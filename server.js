@@ -3,21 +3,70 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import { Pool } from 'pg';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import fs from 'fs';
+import Database from 'better-sqlite3';
 
 // ====== مسارات محلية للملفات ======
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 
-// ====== اتصال قاعدة البيانات ======
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes('localhost')
-    ? false
-    : { rejectUnauthorized: false }
-});
+// ====== اتصال قاعدة البيانات (SQLite) ======
+const dataDir = path.join(__dirname, 'data');
+if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir);
+const dbPath = path.join(dataDir, 'hr.sqlite');
+const sqlite = new Database(dbPath);
+sqlite.pragma('journal_mode = WAL');
+sqlite.pragma('foreign_keys = ON');
+
+// إنشاء الجداول إن لم تكن موجودة
+sqlite.exec(`
+CREATE TABLE IF NOT EXISTS first (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  candidate_name TEXT NOT NULL,
+  position_name  TEXT NOT NULL,
+  cv_file        BLOB,
+  cv_filename    TEXT,
+  cv_mime        TEXT,
+  cv_size        INTEGER,
+  created_at     TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS evaluations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  interview_number INTEGER NOT NULL,
+  interview_date   TEXT NOT NULL,
+  candidate        TEXT,
+  "position"      TEXT,
+  job_number       INTEGER,
+  tech             INTEGER,
+  iq               INTEGER,
+  communication    INTEGER,
+  growth           INTEGER,
+  discipline       INTEGER,
+  custom_label1    TEXT,
+  custom_score1    INTEGER,
+  custom_label2    TEXT,
+  custom_score2    INTEGER,
+  custom_label3    TEXT,
+  custom_score3    INTEGER,
+  custom_label4    TEXT,
+  custom_score4    INTEGER,
+  custom_label5    TEXT,
+  custom_score5    INTEGER,
+  report           TEXT,
+  recommendation   TEXT,
+  rec_notes        TEXT,
+  evaluator_name   TEXT,
+  evaluator_title  TEXT,
+  created_at       TEXT DEFAULT (datetime('now'))
+);
+
+-- توافقية مع الاسم القديم (إن وُجد "evalotion")
+CREATE VIEW IF NOT EXISTS evalotion AS
+  SELECT * FROM evaluations;
+`);
 
 // ====== إعداد التطبيق ======
 const app = express();
@@ -51,7 +100,7 @@ app.use(express.json({ limit: '10mb' }));
 app.get('/health', (_, res) => res.json({ ok: true }));
 
 // ===============================
-// 1) إدخال متقدّم جديد + رفع CV (يُخزن كـ BYTEA)
+// 1) إدخال متقدّم جديد + رفع CV (BLOB في SQLite)
 // ===============================
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -72,21 +121,19 @@ app.post('/api/first', upload.single('cvFile'), async (req, res) => {
       throw new Error('الملف يجب أن يكون PDF');
     }
 
-    const q = `
-      INSERT INTO public.first (candidate_name, position_name, cv_file, cv_filename, cv_mime, cv_size)
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING id, candidate_name, position_name, created_at
-    `;
-    const params = [
+    const stmt = sqlite.prepare(
+      `INSERT INTO first (candidate_name, position_name, cv_file, cv_filename, cv_mime, cv_size)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    const info = stmt.run(
       candidateName,
       positionName,
       file.buffer,
       file.originalname,
       file.mimetype,
-      file.size,
-    ];
-    const { rows } = await pool.query(q, params);
-    res.status(201).json({ ok: true, id: rows[0].id });
+      file.size
+    );
+    res.status(201).json({ ok: true, id: info.lastInsertRowid });
   } catch (err) {
     console.error(err);
     res.status(400).json({ ok: false, error: String(err.message || 'bad_request') });
@@ -98,20 +145,12 @@ app.get('/api/first/cv/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).send('bad_id');
-
-    const { rows } = await pool.query(
-      `SELECT cv_file, cv_filename, cv_mime FROM public.first WHERE id = $1`,
-      [id]
-    );
-
-    if (!rows.length || !rows[0].cv_file) {
-      return res.status(404).send('CV not found');
-    }
-
-    res.setHeader('Content-Type', rows[0].cv_mime || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${rows[0].cv_filename || 'cv.pdf'}"`);
+    const row = sqlite.prepare(`SELECT cv_file, cv_filename, cv_mime FROM first WHERE id = ?`).get(id);
+    if (!row || !row.cv_file) return res.status(404).send('CV not found');
+    res.setHeader('Content-Type', row.cv_mime || 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${row.cv_filename || 'cv.pdf'}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.send(rows[0].cv_file);
+    res.send(row.cv_file);
   } catch (err) {
     console.error(err);
     res.status(500).send('server_error');
@@ -123,16 +162,10 @@ app.head('/api/first/cv/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).end();
-
-    const { rows } = await pool.query(
-      `SELECT cv_filename, cv_mime FROM public.first WHERE id = $1`,
-      [id]
-    );
-
-    if (!rows.length) return res.status(404).end();
-
-    res.setHeader('Content-Type', rows[0].cv_mime || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${rows[0].cv_filename || 'cv.pdf'}"`);
+    const row = sqlite.prepare(`SELECT cv_filename, cv_mime FROM first WHERE id = ?`).get(id);
+    if (!row) return res.status(404).end();
+    res.setHeader('Content-Type', row.cv_mime || 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${row.cv_filename || 'cv.pdf'}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.status(200).end();
   } catch (e) {
@@ -145,7 +178,6 @@ app.head('/api/first/cv/:id', async (req, res) => {
 // 2) إدخال تقييم جديد (مع job_number مُحتسَب تلقائيًا)
 // ===============================
 app.post('/api/evaluations', async (req, res) => {
-  const client = await pool.connect();
   try {
     const b = req.body ?? {};
     const need = (k,msg)=>{ if(!b[k] || String(b[k]).trim()==='') throw new Error(msg); };
@@ -157,22 +189,11 @@ app.post('/api/evaluations', async (req, res) => {
       throw new Error('recommendation يجب أن تكون accept/hold/reject');
     }
 
-    await client.query('BEGIN');
     const firstId = Number(b.interviewNumber);
-    const qFirst = `
-      SELECT
-        f.id AS interview_number,
-        f.candidate_name,
-        f.position_name,
-        ROW_NUMBER() OVER (PARTITION BY f.position_name ORDER BY f.id) AS job_number
-      FROM public.first f
-      WHERE f.id = $1
-    `;
-    const rFirst = await client.query(qFirst, [firstId]);
-    if (!rFirst.rows.length) throw new Error('interviewNumber غير موجود في جدول first');
-
-    const frow = rFirst.rows[0];
-    const computedJob = Number(frow.job_number);
+    const frow = sqlite.prepare(`SELECT id AS interview_number, candidate_name, position_name FROM first WHERE id = ?`).get(firstId);
+    if (!frow) throw new Error('interviewNumber غير موجود في جدول first');
+    const comp = sqlite.prepare(`SELECT COUNT(*) AS c FROM first WHERE position_name = ? AND id <= ?`).get(frow.position_name, firstId);
+    const computedJob = Number(comp?.c || 0);
     const jobNumber =
       (b.jobNumber !== undefined && b.jobNumber !== null && String(b.jobNumber).trim() !== '')
         ? Number(b.jobNumber)
@@ -183,8 +204,8 @@ app.post('/api/evaluations', async (req, res) => {
     }
 
     const I = (v)=> (v===null||v===undefined||v===''? null : Number.isFinite(Number(v)) ? Number(v) : null);
-    const qIns = `
-      INSERT INTO public.evaluations (
+    const stmt = sqlite.prepare(`
+      INSERT INTO evaluations (
         interview_number, interview_date, candidate, "position", job_number,
         tech, iq, communication, growth, discipline,
         custom_label1, custom_score1,
@@ -195,14 +216,18 @@ app.post('/api/evaluations', async (req, res) => {
         report, recommendation, rec_notes,
         evaluator_name, evaluator_title
       ) VALUES (
-        $1, $2::date, $3, $4, $5,
-        $6, $7, $8, $9, $10,
-        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-        $21, $22, $23, $24, $25
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?,
+        ?, ?,
+        ?, ?,
+        ?, ?,
+        ?, ?,
+        ?, ?, ?,
+        ?, ?
       )
-      RETURNING id
-    `;
-    const params = [
+    `);
+    const info = stmt.run(
       firstId,
       String(b.date).trim(),
       (b.candidate ?? frow.candidate_name ?? null),
@@ -219,29 +244,23 @@ app.post('/api/evaluations', async (req, res) => {
       b.recNotes ?? null,
       b.evaluatorName ?? null,
       b.evaluatorTitle ?? null
-    ];
-    const { rows } = await client.query(qIns, params);
-    await client.query('COMMIT');
-    res.status(201).json({ ok:true, id: rows[0].id });
+    );
+    res.status(201).json({ ok:true, id: info.lastInsertRowid });
   } catch (err) {
-    try { await client.query('ROLLBACK'); } catch {}
     console.error(err);
     res.status(400).json({ ok:false, error: String(err.message || 'bad_request') });
-  } finally {
-    client.release();
   }
 });
 
 // قراءة آخر 100 تقييم
 app.get('/api/evaluations', async (_req,res)=>{
   try{
-    const { rows } = await pool.query(`
-      SELECT id, interview_number, interview_date, candidate, "position",
-             job_number, recommendation, created_at
-      FROM public.evaluations
-      ORDER BY created_at DESC
+    const rows = sqlite.prepare(`
+      SELECT *
+      FROM evaluations
+      ORDER BY datetime(created_at) DESC
       LIMIT 100
-    `);
+    `).all();
     res.json({ ok:true, data: rows });
   }catch(e){
     console.error(e);
@@ -254,12 +273,12 @@ app.get('/api/evaluations', async (_req,res)=>{
 // ===============================
 app.get('/api/first/positions', async (_req, res) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT DISTINCT position_name 
-         FROM public.first 
-        WHERE position_name IS NOT NULL AND position_name <> '' 
-        ORDER BY position_name`
-    );
+    const rows = sqlite.prepare(`
+      SELECT DISTINCT position_name 
+      FROM first 
+      WHERE position_name IS NOT NULL AND position_name <> '' 
+      ORDER BY position_name
+    `).all();
     res.json({ ok: true, data: rows.map(r => r.position_name) });
   } catch (e) {
     console.error(e);
@@ -271,13 +290,9 @@ app.get('/api/first/candidates', async (req, res) => {
   try {
     const pos = (req.query.position || '').trim();
     if (!pos) return res.status(400).json({ ok: false, error: 'position_required' });
-    const { rows } = await pool.query(
-      `SELECT id, candidate_name 
-         FROM public.first 
-        WHERE position_name = $1 
-        ORDER BY candidate_name`,
-      [pos]
-    );
+    const rows = sqlite.prepare(
+      `SELECT id, candidate_name FROM first WHERE position_name = ? ORDER BY candidate_name`
+    ).all(pos);
     res.json({ ok: true, data: rows });
   } catch (e) {
     console.error(e);
@@ -289,21 +304,16 @@ app.get('/api/first/candidate/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).json({ ok: false, error: 'bad_id' });
-
-    const { rows } = await pool.query(
-      `SELECT f.id AS interview_number,
-              f.candidate_name,
-              f.position_name,
-              ROW_NUMBER() OVER (PARTITION BY f.position_name ORDER BY f.id) AS job_number,
-              f.cv_file, f.cv_filename, f.cv_mime
-         FROM public.first f
-        WHERE f.id = $1`,
-      [id]
-    );
-
-    if (!rows.length) return res.status(404).json({ ok: false, error: 'not_found' });
-
-    const c = rows[0];
+    const c = sqlite.prepare(`
+      SELECT f.id AS interview_number,
+             f.candidate_name,
+             f.position_name,
+             (SELECT COUNT(*) FROM first f2 WHERE f2.position_name = f.position_name AND f2.id <= f.id) AS job_number,
+             f.cv_file, f.cv_filename, f.cv_mime
+      FROM first f
+      WHERE f.id = ?
+    `).get(id);
+    if (!c) return res.status(404).json({ ok: false, error: 'not_found' });
     res.json({
       ok: true,
       data: {
@@ -335,6 +345,7 @@ app.get('/config.js', (req, res) => {
 
 app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')));
 app.get('/index', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+app.get('/evaluations', (_req, res) => res.sendFile(path.join(publicDir, 'evaluations.html')));
 app.get('/', (_req, res) => res.redirect('/index'));
 
 // 404 بسيط للـ API
@@ -344,4 +355,5 @@ app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' 
 // تشغيل السيرفر
 // ===============================
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`API/UI on http://localhost:${PORT}`));
+const HOST = process.env.HOST || '0.0.0.0';
+app.listen(PORT, HOST, () => console.log(`API/UI on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`));

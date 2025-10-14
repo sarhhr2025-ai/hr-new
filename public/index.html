@@ -432,7 +432,10 @@
   <script>
     // إعدادات عامة
     window.__positionOrder = {};
-    window.API_BASE = 'http://127.0.0.1:4000';
+    // احترم القيمة القادمة من /config.js إن وُجدت، وإلا استخدم نفس الأصل الحالي
+    if (typeof window.API_BASE === 'undefined' || !window.API_BASE){
+      window.API_BASE = (location.origin && location.origin.startsWith('http')) ? location.origin : '';
+    }
 
     // أدوات
     function colorFor(v){ if (v <= 55) return 'var(--score-red)'; if (v <= 80) return 'var(--score-orange)'; if (v <= 95) return 'var(--score-blue)'; return 'var(--score-green)'; }

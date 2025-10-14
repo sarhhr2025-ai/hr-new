@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>قائمة التقييمات</title>
+  <script src="/config.js"></script>
+  <style>
+    :root{ --brand:#0e5a4a; --accent:#2aa38a; --primary:#1f2937; --bg:#f6f7fb; --card:#ffffff; --muted:#6b7280; --border:#e5e7eb; }
+    *{ box-sizing:border-box }
+    body{ margin:0; background:var(--bg); color:var(--primary); font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif }
+    .container{ max-width:1100px; margin:auto; padding:24px }
+    .card{ background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:0 6px 20px rgba(20,20,20,.06); overflow:hidden }
+    .header{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border) }
+    .header h1{ margin:0; font-size:20px }
+    .actions{ display:flex; gap:8px; flex-wrap:wrap }
+    .btn{ border:1px solid var(--border); background:#fff; border-radius:10px; padding:8px 12px; cursor:pointer; font-weight:700 }
+    .btn.primary{ background:var(--brand); color:#fff; border-color:transparent }
+    .toolbar{ display:flex; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); background:#fafafa; flex-wrap:wrap }
+    .input{ padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; font-size:14px; outline:none }
+    table{ width:100%; border-collapse:separate; border-spacing:0 }
+    thead th{ text-align:right; background:#f8fafc; color:#111827; font-weight:700; font-size:13px; padding:12px; border-bottom:1px solid var(--border) }
+    tbody td{ padding:10px 12px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:top; }
+    tbody tr:hover{ background:#fafafa }
+    .pill{ display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700 }
+    .pill.accept{ background:#dcfce7; color:#065f46 }
+    .pill.hold{ background:#fef9c3; color:#854d0e }
+    .pill.reject{ background:#fee2e2; color:#991b1b }
+    .muted{ color:var(--muted) }
+    .pagination{ display:flex; gap:6px; padding:12px 16px; justify-content:flex-end }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <h1>قائمة التقييمات</h1>
+        <div class="actions">
+          <a class="btn" href="/index">النموذج</a>
+          <a class="btn" href="/first">الواجهة الأخرى</a>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input class="input" id="q" placeholder="بحث بالاسم/الوظيفة/التوصية" style="min-width:260px" />
+        <select class="input" id="filterRec">
+          <option value="">كل التوصيات</option>
+          <option value="accept">مقبول</option>
+          <option value="hold">قيد المتابعة</option>
+          <option value="reject">مرفوض</option>
+        </select>
+      </div>
+      <div style="overflow:auto; max-height:50vh">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم</th>
+              <th>رقم المقابلة</th>
+              <th>الاسم</th>
+              <th>الوظيفة</th>
+              <th>رقم وظيفي</th>
+              <th>التاريخ</th>
+              <th>التوصية</th>
+            </tr>
+          </thead>
+          <tbody id="rows">
+            <tr><td colspan="7" class="muted">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pager" hidden></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="header"><h1 style="font-size:18px">تفاصيل التقييم</h1></div>
+      <div class="toolbar" id="detailsEmpty">اختر سجلاً من الجدول لعرض التفاصيل.</div>
+      <div id="details" style="display:none; padding:16px 16px 20px">
+        <div class="grid" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px">
+          <div><div class="muted">رقم السجل</div><div id="d_id"></div></div>
+          <div><div class="muted">رقم المقابلة</div><div id="d_interview"></div></div>
+          <div><div class="muted">رقم وظيفي</div><div id="d_job"></div></div>
+          <div><div class="muted">الاسم</div><div id="d_name"></div></div>
+          <div><div class="muted">الوظيفة</div><div id="d_position"></div></div>
+          <div><div class="muted">التاريخ</div><div id="d_date"></div></div>
+        </div>
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0"/>
+        <div class="grid" style="display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px">
+          <div><div class="muted">التقييم الفني</div><div id="d_tech"></div></div>
+          <div><div class="muted">الذكاء</div><div id="d_iq"></div></div>
+          <div><div class="muted">التواصل</div><div id="d_comm"></div></div>
+          <div><div class="muted">التطوير</div><div id="d_growth"></div></div>
+          <div><div class="muted">الالتزام</div><div id="d_disc"></div></div>
+        </div>
+        <div class="grid" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:12px" id="customScores"></div>
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0"/>
+        <div class="grid" style="display:grid; grid-template-columns:1fr 1fr; gap:12px">
+          <div>
+            <div class="muted">التوصية</div>
+            <div id="d_rec"></div>
+          </div>
+          <div>
+            <div class="muted">ملاحظات التوصية</div>
+            <div id="d_rec_notes"></div>
+          </div>
+        </div>
+        <div class="grid" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px">
+          <div><div class="muted">اسم المقيم</div><div id="d_eval_name"></div></div>
+          <div><div class="muted">منصب المقيم</div><div id="d_eval_title"></div></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="muted">التقرير</div>
+          <div id="d_report" style="white-space:pre-wrap"></div>
+        </div>
+        <div class="muted" style="margin-top:12px">تاريخ الإدخال: <span id="d_created"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (typeof window.API_BASE === 'undefined' || !window.API_BASE){ window.API_BASE = (location.origin && location.origin.startsWith('http')) ? location.origin : ''; }
+
+    const state = { all: [], page: 1, size: 20, q: '', rec: '' };
+    function recPill(v){ const c=v==='accept'?'accept':v==='reject'?'reject':v==='hold'?'hold':''; return `<span class="pill ${c}">${v||''}</span>`; }
+    function fmtDate(s){ return (s||'').slice(0,10); }
+    function escapeHtml(s){ return String(s??'').replace(/[&<>"]?/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]||ch)); }
+
+    function applyFilters(){
+      const q = state.q.trim().toLowerCase();
+      const rec = state.rec;
+      let list = state.all;
+      if (q){
+        list = list.filter(r =>
+          String(r.candidate||'').toLowerCase().includes(q) ||
+          String(r.position||'').toLowerCase().includes(q) ||
+          String(r.recommendation||'').toLowerCase().includes(q)
+        );
+      }
+      if (rec){ list = list.filter(r => String(r.recommendation||'')===rec); }
+      return list;
+    }
+
+    function render(){
+      const rowsEl = document.getElementById('rows');
+      const pagerEl = document.getElementById('pager');
+      const list = applyFilters();
+      const total = list.length; const pages = Math.max(1, Math.ceil(total / state.size));
+      if (state.page > pages) state.page = pages;
+      const start = (state.page-1)*state.size; const pageItems = list.slice(start, start+state.size);
+      if (!pageItems.length){ rowsEl.innerHTML = `<tr><td colspan="7" class="muted">لا توجد بيانات</td></tr>`; pagerEl.hidden = true; return; }
+      rowsEl.innerHTML = pageItems.map(r=>`
+        <tr data-id="${r.id}">
+          <td>${r.id}</td>
+          <td>${r.interview_number}</td>
+          <td>${escapeHtml(r.candidate||'')}</td>
+          <td>${escapeHtml(r.position||'')}</td>
+          <td>${r.job_number ?? ''}</td>
+          <td>${fmtDate(r.interview_date)}</td>
+          <td>${recPill(r.recommendation||'')}</td>
+        </tr>
+      `).join('');
+      rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
+        tr.onclick = ()=>{
+          const id = Number(tr.getAttribute('data-id'));
+          const item = state.all.find(x=>x.id===id);
+          if (item) showDetails(item);
+        };
+      });
+      pagerEl.hidden = (pages<=1);
+      if (!pagerEl.hidden){
+        const makeBtn = (p,t)=>`<button class="btn" data-page="${p}" ${p===state.page?'disabled':''}>${t}</button>`;
+        let html = '';
+        html += makeBtn(1,'الأولى');
+        html += makeBtn(Math.max(1,state.page-1),'السابق');
+        html += `<span class="muted" style="padding:8px 6px">صفحة ${state.page} من ${pages}</span>`;
+        html += makeBtn(Math.min(pages,state.page+1),'التالي');
+        html += makeBtn(pages,'الأخيرة');
+        pagerEl.innerHTML = html;
+        pagerEl.querySelectorAll('button[data-page]').forEach(b=>{
+          b.onclick = ()=>{ state.page = Number(b.getAttribute('data-page')); render(); };
+        });
+      }
+    }
+
+    async function loadData(){
+      const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort('timeout'), 12000);
+      try{
+        const res = await fetch(`${window.API_BASE}/api/evaluations`, { signal: ctrl.signal });
+        const data = await res.json();
+        state.all = Array.isArray(data?.data) ? data.data : (Array.isArray(data)?data:[]);
+        state.page = 1; render();
+      }catch(e){
+        document.getElementById('rows').innerHTML = `<tr><td colspan="7" class="muted">تعذر تحميل البيانات</td></tr>`;
+      }finally{ clearTimeout(to); }
+    }
+
+    function showDetails(r){
+      document.getElementById('detailsEmpty').style.display = 'none';
+      const box = document.getElementById('details'); box.style.display = '';
+      const set = (id, v)=>{ const el = document.getElementById(id); if (el) el.textContent = v==null?'':String(v); };
+      set('d_id', r.id);
+      set('d_interview', r.interview_number);
+      set('d_job', r.job_number ?? '');
+      set('d_name', r.candidate ?? '');
+      set('d_position', r.position ?? '');
+      set('d_date', fmtDate(r.interview_date));
+      set('d_tech', r.tech ?? '');
+      set('d_iq', r.iq ?? '');
+      set('d_comm', r.communication ?? '');
+      set('d_growth', r.growth ?? '');
+      set('d_disc', r.discipline ?? '');
+      const cust = [];
+      for (let i=1;i<=5;i++){
+        const label = r[`custom_label${i}`];
+        const score = r[`custom_score${i}`];
+        if (label || (score!=null)){
+          cust.push(`<div><div class="muted">${escapeHtml(label||`مخصص ${i}`)}</div><div>${score??''}</div></div>`);
+        }
+      }
+      document.getElementById('customScores').innerHTML = cust.join('');
+      document.getElementById('d_rec').innerHTML = recPill(r.recommendation||'');
+      set('d_rec_notes', r.rec_notes ?? '');
+      set('d_eval_name', r.evaluator_name ?? '');
+      set('d_eval_title', r.evaluator_title ?? '');
+      set('d_report', r.report ?? '');
+      set('d_created', r.created_at ?? '');
+    }
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      document.getElementById('q').addEventListener('input', e=>{ state.q = e.target.value; state.page = 1; render(); });
+      document.getElementById('filterRec').addEventListener('change', e=>{ state.rec = e.target.value; state.page = 1; render(); });
+      loadData();
+    });
+  </script>
+</body>
+</html>
+
+
