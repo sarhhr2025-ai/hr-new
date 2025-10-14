@@ -347,16 +347,6 @@ app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')
 app.get('/evaluations', (_req, res) => res.sendFile(path.join(publicDir, 'evaluations.html')));
 app.get('/', (_req, res) => res.redirect('/index'));
 
-// ==== مسح كل البيانات (مؤقت/خطر) ====
-app.delete('/api/reset', (_req, res) => {
-  try {
-    sqlite.exec(`DELETE FROM evaluations; DELETE FROM first; VACUUM;`);
-    res.json({ ok: true, message: 'تم حذف جميع البيانات من الجداول.' });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: 'delete_failed' });
-  }
-});
 
 // ==== 404 لمسارات /api غير المعروفة (يأتي أخيرًا) ====
 app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' }));
