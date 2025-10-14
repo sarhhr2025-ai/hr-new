@@ -8,14 +8,14 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 import Database from 'better-sqlite3';
 
-// ====== مسارات محلية للملفات (ESM) ======
+// ==== مسارات محلية (ESM) ====
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 
-// ====== إعداد التطبيق ======
+// ==== تطبيق ====
 const app = express();
 
-// ---------- CORS (شبكات داخلية + onrender + قائمة إضافية من المتغيّر البيئي) ----------
+// ==== CORS (localhost + الشبكات الداخلية + onrender + أصول إضافية من البيئة) ====
 const extraOrigins = (process.env.CORS_ALLOW_ORIGINS || '')
   .split(',')
   .map(s => s.trim())
@@ -34,12 +34,12 @@ const allowList = [
 
 const corsOpts = {
   origin: (origin, cb) => {
-    if (!origin) return cb(null, true);            // طلبات نفس الأصل أو أدوات سطر الأوامر
+    if (!origin) return cb(null, true);
     const ok = allowList.some(re => re.test(origin));
     cb(null, ok);
   },
   credentials: true,
-  methods: ['GET', 'POST', 'HEAD', 'OPTIONS'],
+  methods: ['GET', 'POST', 'HEAD', 'OPTIONS', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 };
 app.use(cors(corsOpts));
@@ -47,7 +47,7 @@ app.options('*', cors(corsOpts));
 
 app.use(express.json({ limit: '10mb' }));
 
-// ====== اتصال قاعدة البيانات (SQLite بالملف) ======
+// ==== قاعدة البيانات (SQLite) ====
 const dataDir = path.join(__dirname, 'data');
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir);
 const dbPath = path.join(dataDir, 'hr.sqlite');
@@ -55,7 +55,6 @@ const sqlite = new Database(dbPath);
 sqlite.pragma('journal_mode = WAL');
 sqlite.pragma('foreign_keys = ON');
 
-// إنشاء الجداول إن لم تكن موجودة
 sqlite.exec(`
 CREATE TABLE IF NOT EXISTS first (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,30 +101,25 @@ CREATE VIEW IF NOT EXISTS evalotion AS
   SELECT * FROM evaluations;
 `);
 
-// ====== Health check ======
+// ==== Health ====
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
-// ===============================
-// 1) إدخال متقدّم جديد + رفع CV (BLOB في SQLite)
-// ===============================
+// ==== رفع متقدم + CV ====
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  limits: { fileSize: 10 * 1024 * 1024 }
 });
 
-app.post('/api/first', upload.single('cvFile'), async (req, res) => {
+app.post('/api/first', upload.single('cvFile'), (req, res) => {
   try {
     const candidateName = (req.body.candidateName || '').trim();
     const positionName  = (req.body.position || '').trim();
-
     if (!candidateName) throw new Error('candidateName مطلوب');
     if (!positionName)  throw new Error('position مطلوب');
 
     const file = req.file || null;
     if (!file) throw new Error('cvFile (PDF) مطلوب');
-    if (file.mimetype !== 'application/pdf') {
-      throw new Error('الملف يجب أن يكون PDF');
-    }
+    if (file.mimetype !== 'application/pdf') throw new Error('الملف يجب أن يكون PDF');
 
     const stmt = sqlite.prepare(
       `INSERT INTO first (candidate_name, position_name, cv_file, cv_filename, cv_mime, cv_size)
@@ -146,15 +140,15 @@ app.post('/api/first', upload.single('cvFile'), async (req, res) => {
   }
 });
 
-// تنزيل/عرض ملف السيرة الذاتية (GET + HEAD)
-app.get('/api/first/cv/:id', async (req, res) => {
+// ==== CV عرض/تنزيل ====
+app.get('/api/first/cv/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).send('bad_id');
     const row = sqlite.prepare(`SELECT cv_file, cv_filename, cv_mime FROM first WHERE id = ?`).get(id);
     if (!row || !row.cv_file) return res.status(404).send('CV not found');
     res.setHeader('Content-Type', row.cv_mime || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="\${row.cv_filename || 'cv.pdf'}"`);
+    res.setHeader('Content-Disposition', `inline; filename="${row.cv_filename || 'cv.pdf'}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(row.cv_file);
   } catch (err) {
@@ -163,14 +157,14 @@ app.get('/api/first/cv/:id', async (req, res) => {
   }
 });
 
-app.head('/api/first/cv/:id', async (req, res) => {
+app.head('/api/first/cv/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).end();
     const row = sqlite.prepare(`SELECT cv_filename, cv_mime FROM first WHERE id = ?`).get(id);
     if (!row) return res.status(404).end();
     res.setHeader('Content-Type', row.cv_mime || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="\${row.cv_filename || 'cv.pdf'}"`);
+    res.setHeader('Content-Disposition', `inline; filename="${row.cv_filename || 'cv.pdf'}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.status(200).end();
   } catch (e) {
@@ -179,33 +173,33 @@ app.head('/api/first/cv/:id', async (req, res) => {
   }
 });
 
-// ===============================
-// 2) إدخال تقييم جديد (مع job_number مُحتسَب تلقائيًا)
-// ===============================
-app.post('/api/evaluations', async (req, res) => {
+// ==== إضافة تقييم ====
+app.post('/api/evaluations', (req, res) => {
   try {
     const b = req.body ?? {};
     const need = (k,msg)=>{ if(!b[k] || String(b[k]).trim()==='') throw new Error(msg); };
     need('interviewNumber','interviewNumber مطلوب');
     need('date','date مطلوب (YYYY-MM-DD)');
     need('recommendation','recommendation مطلوب (accept/hold/reject)');
-
     if (!['accept','hold','reject'].includes(b.recommendation || '')) {
       throw new Error('recommendation يجب أن تكون accept/hold/reject');
     }
 
     const firstId = Number(b.interviewNumber);
-    const frow = sqlite.prepare(`SELECT id AS interview_number, candidate_name, position_name FROM first WHERE id = ?`).get(firstId);
+    const frow = sqlite.prepare(
+      `SELECT id AS interview_number, candidate_name, position_name FROM first WHERE id = ?`
+    ).get(firstId);
     if (!frow) throw new Error('interviewNumber غير موجود في جدول first');
 
-    // احسب job_number داخل نفس الوظيفة
-    const comp = sqlite.prepare(`SELECT COUNT(*) AS c FROM first WHERE position_name = ? AND id <= ?`).get(frow.position_name, firstId);
+    const comp = sqlite.prepare(
+      `SELECT COUNT(*) AS c FROM first WHERE position_name = ? AND id <= ?`
+    ).get(frow.position_name, firstId);
     const computedJob = Number(comp?.c || 0);
+
     const jobNumber =
       (b.jobNumber !== undefined && b.jobNumber !== null && String(b.jobNumber).trim() !== '')
         ? Number(b.jobNumber)
         : computedJob;
-
     if (!Number.isFinite(jobNumber)) throw new Error('تعذر تحديد job_number');
 
     const I = (v)=> (v===null||v===undefined||v===''? null : Number.isFinite(Number(v)) ? Number(v) : null);
@@ -260,8 +254,8 @@ app.post('/api/evaluations', async (req, res) => {
   }
 });
 
-// قراءة آخر 100 تقييم
-app.get('/api/evaluations', async (_req,res)=>{
+// ==== قراءة آخر 100 تقييم ====
+app.get('/api/evaluations', (_req,res)=>{
   try{
     const rows = sqlite.prepare(`
       SELECT *
@@ -276,10 +270,8 @@ app.get('/api/evaluations', async (_req,res)=>{
   }
 });
 
-// ===============================
-// 3) APIs لواجهة first
-// ===============================
-app.get('/api/first/positions', async (_req, res) => {
+// ==== APIs لواجهة first ====
+app.get('/api/first/positions', (_req, res) => {
   try {
     const rows = sqlite.prepare(`
       SELECT DISTINCT position_name 
@@ -294,7 +286,7 @@ app.get('/api/first/positions', async (_req, res) => {
   }
 });
 
-app.get('/api/first/candidates', async (req, res) => {
+app.get('/api/first/candidates', (req, res) => {
   try {
     const pos = (req.query.position || '').trim();
     if (!pos) return res.status(400).json({ ok: false, error: 'position_required' });
@@ -308,7 +300,7 @@ app.get('/api/first/candidates', async (req, res) => {
   }
 });
 
-app.get('/api/first/candidate/:id', async (req, res) => {
+app.get('/api/first/candidate/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).json({ ok: false, error: 'bad_id' });
@@ -338,13 +330,11 @@ app.get('/api/first/candidate/:id', async (req, res) => {
   }
 });
 
-// ===============================
-// تقديم الواجهات + config.js + توجيه الجذر
-// ===============================
+// ==== تقديم ملفات الواجهة ====
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
-// config.js لتعيين API_BASE أوتوماتيكياً لنفس الأصل
+// config.js ديناميكي (يجعل الواجهة تضرب نفس الأصل)
 app.get('/config.js', (req, res) => {
   res
     .type('application/javascript')
@@ -357,12 +347,21 @@ app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')
 app.get('/evaluations', (_req, res) => res.sendFile(path.join(publicDir, 'evaluations.html')));
 app.get('/', (_req, res) => res.redirect('/index'));
 
-// 404 بسيط لمسارات /api غير المعروفة
+// ==== مسح كل البيانات (مؤقت/خطر) ====
+app.delete('/api/reset', (_req, res) => {
+  try {
+    sqlite.exec(`DELETE FROM evaluations; DELETE FROM first; VACUUM;`);
+    res.json({ ok: true, message: 'تم حذف جميع البيانات من الجداول.' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ ok: false, error: 'delete_failed' });
+  }
+});
+
+// ==== 404 لمسارات /api غير المعروفة (يأتي أخيرًا) ====
 app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' }));
 
-// ===============================
-// تشغيل السيرفر
-// ===============================
+// ==== تشغيل السيرفر ====
 const PORT = process.env.PORT || 4000;
 const HOST = process.env.HOST || '0.0.0.0';
 app.listen(PORT, HOST, () => {
