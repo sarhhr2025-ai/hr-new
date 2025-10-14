@@ -7,6 +7,24 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import Database from 'better-sqlite3';
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import cors from 'cors';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// هذا السطر لتقديم واجهات HTML
+app.use(express.static(path.join(__dirname, 'public')));
+
+// لتوجيه /index و /first و /evaluations إلى صفحاتها
+app.get('/index', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/first', (req, res) => res.sendFile(path.join(__dirname, 'public', 'first.html')));
+app.get('/evaluations', (req, res) => res.sendFile(path.join(__dirname, 'public', 'evaluations.html')));
+
 
 // ====== مسارات محلية للملفات ======
 const __filename = fileURLToPath(import.meta.url);
