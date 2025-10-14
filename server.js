@@ -7,30 +7,47 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import Database from 'better-sqlite3';
-import express from 'express';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import cors from 'cors';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-// هذا السطر لتقديم واجهات HTML
-app.use(express.static(path.join(__dirname, 'public')));
-
-// لتوجيه /index و /first و /evaluations إلى صفحاتها
-app.get('/index', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-app.get('/first', (req, res) => res.sendFile(path.join(__dirname, 'public', 'first.html')));
-app.get('/evaluations', (req, res) => res.sendFile(path.join(__dirname, 'public', 'evaluations.html')));
-
-
-// ====== مسارات محلية للملفات ======
+// ====== مسارات محلية للملفات (ESM) ======
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 
-// ====== اتصال قاعدة البيانات (SQLite) ======
+// ====== إعداد التطبيق ======
+const app = express();
+
+// ---------- CORS (شبكات داخلية + onrender + قائمة إضافية من المتغيّر البيئي) ----------
+const extraOrigins = (process.env.CORS_ALLOW_ORIGINS || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean)
+  .map(s => new RegExp('^' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(:\\d+)?$'));
+
+const allowList = [
+  /^https?:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+  /^https?:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+  /^https?:\/\/172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}(:\d+)?$/,
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+  /^https?:\/\/([a-z0-9-]+\.)*onrender\.com(:\d+)?$/,
+  ...extraOrigins
+];
+
+const corsOpts = {
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true);            // طلبات نفس الأصل أو أدوات سطر الأوامر
+    const ok = allowList.some(re => re.test(origin));
+    cb(null, ok);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'HEAD', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+app.use(cors(corsOpts));
+app.options('*', cors(corsOpts));
+
+app.use(express.json({ limit: '10mb' }));
+
+// ====== اتصال قاعدة البيانات (SQLite بالملف) ======
 const dataDir = path.join(__dirname, 'data');
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir);
 const dbPath = path.join(dataDir, 'hr.sqlite');
@@ -56,7 +73,7 @@ CREATE TABLE IF NOT EXISTS evaluations (
   interview_number INTEGER NOT NULL,
   interview_date   TEXT NOT NULL,
   candidate        TEXT,
-  "position"      TEXT,
+  "position"       TEXT,
   job_number       INTEGER,
   tech             INTEGER,
   iq               INTEGER,
@@ -81,41 +98,12 @@ CREATE TABLE IF NOT EXISTS evaluations (
   created_at       TEXT DEFAULT (datetime('now'))
 );
 
--- توافقية مع الاسم القديم (إن وُجد "evalotion")
 CREATE VIEW IF NOT EXISTS evalotion AS
   SELECT * FROM evaluations;
 `);
 
-// ====== إعداد التطبيق ======
-const app = express();
-
-// ---------- CORS (معدل ليعمل داخل الشبكة) ----------
-const allowList = [
-  /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}(:\d+)?$/,
-  /^http:\/\/localhost(:\d+)?$/,
-  /^http:\/\/127\.0\.0\.1(:\d+)?$/
-];
-
-const corsOpts = {
-  origin: (origin, cb) => {
-    if (!origin) return cb(null, true); // طلب من نفس الجهاز أو بدون Origin
-    const ok = allowList.some(re => re.test(origin));
-    cb(null, ok);
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'HEAD', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-};
-
-app.use(cors(corsOpts));
-app.options('*', cors(corsOpts));
-
-app.use(express.json({ limit: '10mb' }));
-
 // ====== Health check ======
-app.get('/health', (_, res) => res.json({ ok: true }));
+app.get('/health', (_req, res) => res.json({ ok: true }));
 
 // ===============================
 // 1) إدخال متقدّم جديد + رفع CV (BLOB في SQLite)
@@ -166,7 +154,7 @@ app.get('/api/first/cv/:id', async (req, res) => {
     const row = sqlite.prepare(`SELECT cv_file, cv_filename, cv_mime FROM first WHERE id = ?`).get(id);
     if (!row || !row.cv_file) return res.status(404).send('CV not found');
     res.setHeader('Content-Type', row.cv_mime || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${row.cv_filename || 'cv.pdf'}"`);
+    res.setHeader('Content-Disposition', `inline; filename="\${row.cv_filename || 'cv.pdf'}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(row.cv_file);
   } catch (err) {
@@ -175,7 +163,6 @@ app.get('/api/first/cv/:id', async (req, res) => {
   }
 });
 
-// دعم HEAD للـ CV
 app.head('/api/first/cv/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -183,7 +170,7 @@ app.head('/api/first/cv/:id', async (req, res) => {
     const row = sqlite.prepare(`SELECT cv_filename, cv_mime FROM first WHERE id = ?`).get(id);
     if (!row) return res.status(404).end();
     res.setHeader('Content-Type', row.cv_mime || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${row.cv_filename || 'cv.pdf'}"`);
+    res.setHeader('Content-Disposition', `inline; filename="\${row.cv_filename || 'cv.pdf'}"`);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.status(200).end();
   } catch (e) {
@@ -210,6 +197,8 @@ app.post('/api/evaluations', async (req, res) => {
     const firstId = Number(b.interviewNumber);
     const frow = sqlite.prepare(`SELECT id AS interview_number, candidate_name, position_name FROM first WHERE id = ?`).get(firstId);
     if (!frow) throw new Error('interviewNumber غير موجود في جدول first');
+
+    // احسب job_number داخل نفس الوظيفة
     const comp = sqlite.prepare(`SELECT COUNT(*) AS c FROM first WHERE position_name = ? AND id <= ?`).get(frow.position_name, firstId);
     const computedJob = Number(comp?.c || 0);
     const jobNumber =
@@ -217,11 +206,10 @@ app.post('/api/evaluations', async (req, res) => {
         ? Number(b.jobNumber)
         : computedJob;
 
-    if (!Number.isFinite(jobNumber)) {
-      throw new Error('تعذر تحديد job_number');
-    }
+    if (!Number.isFinite(jobNumber)) throw new Error('تعذر تحديد job_number');
 
     const I = (v)=> (v===null||v===undefined||v===''? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
     const stmt = sqlite.prepare(`
       INSERT INTO evaluations (
         interview_number, interview_date, candidate, "position", job_number,
@@ -245,6 +233,7 @@ app.post('/api/evaluations', async (req, res) => {
         ?, ?
       )
     `);
+
     const info = stmt.run(
       firstId,
       String(b.date).trim(),
@@ -263,6 +252,7 @@ app.post('/api/evaluations', async (req, res) => {
       b.evaluatorName ?? null,
       b.evaluatorTitle ?? null
     );
+
     res.status(201).json({ ok:true, id: info.lastInsertRowid });
   } catch (err) {
     console.error(err);
@@ -349,24 +339,25 @@ app.get('/api/first/candidate/:id', async (req, res) => {
 });
 
 // ===============================
-// تقديم الواجهات كملفات ثابتة + config.js + روابط ودّية
+// تقديم الواجهات + config.js + توجيه الجذر
 // ===============================
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
-// config.js لتعيين API_BASE أوتوماتيكياً
+// config.js لتعيين API_BASE أوتوماتيكياً لنفس الأصل
 app.get('/config.js', (req, res) => {
   res
     .type('application/javascript')
     .send(`window.API_BASE='${req.protocol}://${req.get('host')}';`);
 });
 
-app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')));
+// صفحات الواجهة
 app.get('/index', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+app.get('/first', (_req, res) => res.sendFile(path.join(publicDir, 'first.html')));
 app.get('/evaluations', (_req, res) => res.sendFile(path.join(publicDir, 'evaluations.html')));
 app.get('/', (_req, res) => res.redirect('/index'));
 
-// 404 بسيط للـ API
+// 404 بسيط لمسارات /api غير المعروفة
 app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' }));
 
 // ===============================
@@ -374,4 +365,7 @@ app.use('/api', (_req,res)=> res.status(404).json({ ok:false, error:'not_found' 
 // ===============================
 const PORT = process.env.PORT || 4000;
 const HOST = process.env.HOST || '0.0.0.0';
-app.listen(PORT, HOST, () => console.log(`API/UI on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`));
+app.listen(PORT, HOST, () => {
+  const shownHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
+  console.log(`API/UI on http://${shownHost}:${PORT}`);
+});
