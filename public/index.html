@@ -200,7 +200,7 @@
       }
       label {
         font-size: 10px;
-      }
+    }
       input,
       select,
       textarea {
@@ -223,7 +223,7 @@
       }
       .bar {
         height: 14px;
-      }
+    }
       .score-input {
         font-size: 10px;
         padding: 4px;
@@ -510,7 +510,7 @@
         jobInput.value = payload?.data?.jobNumber ?? '';
       }catch(_){
         jobInput.value = '';
-      }
+    }
     }
 
     async function saveToDB(){
@@ -559,12 +559,12 @@
         const result = await res.json();
         if (!res.ok || result.ok === false) {
           throw new Error(result.error || `HTTP ${res.status}`);
-        }
+    }
         alert('تم الحفظ بنجاح. رقم السجل: ' + (result.id || '—'));
       }catch(err){
         console.error(err);
         alert('خطأ: ' + err.message);
-      }
+        }
     }
 
     function buildPdfFileName(){
@@ -661,9 +661,9 @@
             window.setAuth(token, payload.user);
           } else if (window.localStorage) {
             localStorage.setItem('authUser', JSON.stringify(payload.user));
-          }
-          applyUser(payload.user);
         }
+          applyUser(payload.user);
+      }
       }catch(_){}
     }
 
@@ -701,7 +701,7 @@
           const idx = btn.getAttribute('data-remove-manual');
           resetManualMetric(idx);
         });
-      });
+        });
 
       populateEvaluatorInfo();
       
