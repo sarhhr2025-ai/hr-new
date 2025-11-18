@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>الصفحة الرئيسية - الموارد البشرية</title>
+  <script src="/config.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root{
+      --brand:#708472;        /* PANTONE 5625 C */
+      --brand-2:#A3B1A4;      /* PANTONE 5645 C */
+      --accent:#A3B1A4;
+      --primary:#1D1D1B;      /* PANTONE Black C */
+      --bg:#ffffff;           /* White background */
+      --card:#ffffff;         /* White cards */
+      --muted:#3D3935;        /* PANTONE Black 7 C */
+      --border:#C8C8C8;       /* PANTONE 420 C */
+      --ring: rgba(163,177,164,.28);
+    }
+    *{ box-sizing:border-box }
+    body{ margin:0; background:var(--bg); color:var(--primary); font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif }
+    .wrap{ min-height:100vh; display:flex; flex-direction:column }
+    .container{ width:100%; max-width:1120px; margin:auto; padding:24px }
+    .nav{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0 }
+    .logo{ display:flex; align-items:center; gap:10px; color:var(--primary); font-weight:800; letter-spacing:.2px }
+    .logo-badge{ width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg, var(--brand) 0, var(--brand-2) 100%); color:#1D1D1B; font-weight:900 }
+    .nav-links{ display:flex; gap:8px; flex-wrap:wrap }
+    .chip{ text-decoration:none; padding:10px 14px; border-radius:12px; border:1px solid var(--border); background:rgba(255,255,255,.04); color:var(--primary); font-weight:700 }
+    .chip.primary{ background:linear-gradient(135deg, var(--brand) 0, var(--brand-2) 100%); border-color:transparent; color:#1D1D1B }
+    .chip:hover{ border-color:var(--accent); box-shadow:0 0 0 3px var(--ring) inset }
+
+    .hero{ position:relative; overflow:hidden; border:1px solid var(--border); border-radius:18px; padding:36px 28px; background:#ffffff; box-shadow:0 6px 18px rgba(0,0,0,.06) }
+    .hero h1{ margin:0 0 10px; font-size:28px; color:var(--primary) }
+    .hero p{ margin:0; color:var(--muted); line-height:1.6 }
+    .hero-cta{ display:flex; gap:10px; flex-wrap:wrap; margin-top:16px }
+
+    .grid{ display:grid; gap:16px; grid-template-columns:repeat(3, minmax(0,1fr)); margin-top:18px }
+    @media (max-width:1024px){ .grid{ grid-template-columns:repeat(2, minmax(0,1fr)) } }
+    @media (max-width:720px){ .grid{ grid-template-columns:1fr } }
+    .card{ background:#ffffff; border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow:0 6px 18px rgba(0,0,0,.06) }
+    .card h2{ margin:0 0 6px; font-size:18px; color:var(--primary) }
+    .card p{ margin:0 0 14px; color:var(--muted); font-size:14px; line-height:1.6 }
+    .btn{ display:inline-block; border-radius:12px; padding:10px 14px; text-decoration:none; font-weight:800; letter-spacing:.2px }
+    .btn.primary{ background:linear-gradient(135deg, var(--brand) 0, var(--brand-2) 100%); color:#1D1D1B }
+    .btn.ghost{ background:#ffffff; color:var(--primary); border:1px solid var(--border) }
+
+    .feature-list{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:18px }
+    @media (max-width:900px){ .feature-list{ grid-template-columns:1fr } }
+    .feature{ display:flex; gap:10px; align-items:flex-start; background:#ffffff; border:1px solid var(--border); border-radius:12px; padding:12px }
+    .feature .ico{ width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg, rgba(112,132,114,.25), rgba(163,177,164,.35)); color:#1D1D1B; font-weight:900 }
+    .feature h3{ margin:0; font-size:15px; color:var(--primary) }
+    .feature p{ margin:2px 0 0; font-size:13px }
+
+    .footer{ margin-top:auto; padding:16px 0; color:#64748b; font-size:13px; border-top:1px solid var(--border) }
+  </style>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+</head>
+<body>
+  <div class="wrap">
+    <div class="container">
+      <div class="nav">
+        <div class="logo">
+          <div class="logo-badge">HR</div>
+          <div>منصة الموارد البشرية</div>
+        </div>
+        <div class="nav-links">
+          <a class="chip primary" href="/home">الرئيسية</a>
+          <a class="chip" href="/first">إدخال متقدم</a>
+          <a class="chip" href="/index">نموذج التقييم</a>
+          <a class="chip" href="/evaluations">قائمة التقييمات</a>
+        </div>
+      </div>
+
+      <div class="hero">
+        <h1>كل ما تحتاجه لإدارة المقابلات في واجهة واحدة</h1>
+        <p>إدخال المتقدمين مع السيرة الذاتية، تقييم متكامل بدرجات واضحة، وقائمة مراجعة سريعة بالتوصيات.
+        </p>
+        <div class="hero-cta">
+          <a class="btn primary" href="/first">إدخال متقدم الآن</a>
+          <a class="btn ghost" href="/index">فتح نموذج التقييم</a>
+        </div>
+        <div class="feature-list">
+          <div class="feature">
+            <div class="ico">📄</div>
+            <div>
+              <h3>رفع السيرة الذاتية</h3>
+              <p>رفع PDF وحفظه داخلياً مع إمكانية العرض الفوري.</p>
+            </div>
+          </div>
+          <div class="feature">
+            <div class="ico">✅</div>
+            <div>
+              <h3>تقييم مرن</h3>
+              <p>درجات قياسية + حقول مخصصة بحسب طبيعة الوظيفة.</p>
+            </div>
+          </div>
+          <div class="feature">
+            <div class="ico">📊</div>
+            <div>
+              <h3>قائمة التقييمات</h3>
+              <p>بحث وتصفية سريعة، وروابط مباشرة لفتح CV أو التقييم.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>إدخال بيانات المتقدم</h2>
+          <p>سجّل اسم المتقدم والمنصب وارفع السيرة الذاتية (PDF).</p>
+          <a class="btn primary" href="/first">ابدأ الآن</a>
+        </div>
+        <div class="card">
+          <h2>نموذج التقييم</h2>
+          <p>قيّم المتقدم في الجوانب الفنية والسلوكية وحدد التوصية.</p>
+          <a class="btn primary" href="/index">فتح النموذج</a>
+        </div>
+        <div class="card">
+          <h2>قائمة التقييمات</h2>
+          <p>استعرض آخر الإدخالات مع البحث والتصفية وفتح السيرة الذاتية.</p>
+          <a class="btn primary" href="/evaluations">عرض القائمة</a>
+        </div>
+      </div>
+
+      <div class="footer">© شركة صرح القابضة — إدارة الموارد البشرية</div>
+    </div>
+  </div>
+</body>
+</html>
+
+

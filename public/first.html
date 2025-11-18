@@ -1,101 +1,146 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-  <script src="/config.js"></script>
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>نموذج ادخال بيانات المتقدمين</title>
+  <title>إدخال بيانات المتقدمين - شركة صرح القابضة</title>
+  <script src="/config.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/auth.js"></script>
   <style>
-    :root{--brand:#0e5a4a;--accent:#2aa38a;--primary:#1f2937;--bg:#f6f7fb;--card:#fff;--muted:#6b7280;--border:#e5e7eb}
-    *{box-sizing:border-box}
-    body{margin:0;background:var(--bg);color:var(--primary);font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}
-    .container{max-width:900px;margin:auto;padding:24px}
-    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 8px 24px rgba(17,24,39,.06);overflow:hidden}
-    .header{display:flex;gap:16px;align-items:center;padding:18px 20px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,#fff 0,#f9fafb 100%)}
-    .logo{width:64px;height:64px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;color:var(--muted);font-size:12px;background:#fff}
-    .title h1{margin:0;font-size:22px;line-height:1.35}
-    .title h1 span{display:block}
-    .section{padding:18px 20px}
-    .section+.section{border-top:1px dashed var(--border)}
-    .field{display:flex;flex-direction:column;gap:8px;margin:10px 0}
-    .field label{font-weight:700;font-size:14px}
-    .input,select{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;font-size:14px;outline:none}
-    .input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(42,163,138,.12)}
-    .file-input{position:relative;overflow:hidden;display:inline-block;width:100%}
-    .file-input input[type=file]{position:absolute;left:0;top:0;opacity:0;width:100%;height:100%;cursor:pointer}
-    .file-input-label{display:block;padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;font-size:14px;text-align:center;cursor:pointer}
-    .file-input:hover .file-input-label{border-color:var(--accent)}
-    .file-name{margin-top:5px;font-size:13px;color:var(--muted)}
-    .footer-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;padding:16px;border-top:1px solid var(--border);background:#fafafa}
-    .btn{border:none;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
-    .btn.primary{background:var(--brand);color:#fff}
-    .btn[disabled]{opacity:.6;cursor:not-allowed}
-    @media (max-width:600px){.container{padding:12px}.title h1{font-size:18px}}
-    @page{margin:12mm}
-    @media print{.footer-actions,.btn{display:none!important}.card{box-shadow:none;border:none}}
+    .page-container {
+      min-height: 100vh;
+      background: linear-gradient(135deg, rgba(112, 132, 114, 0.03) 0%, rgba(163, 177, 164, 0.03) 100%), #ffffff;
+    }
+    .top-bar {
+      padding: var(--spacing-md);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 42px;
+      height: 42px;
+    }
+    .brand-text {
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--color-primary);
+    }
+    .form-container {
+      max-width: 900px;
+      margin: 32px auto;
+      padding: 0 24px;
+    }
+    .file-drop {
+      position: relative;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+      text-align: center;
+      background: var(--bg-light);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .file-drop:hover {
+      border-color: var(--brand-secondary);
+      background: rgba(163, 177, 164, 0.05);
+    }
+    .file-drop input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .file-name {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--color-muted);
+    }
+    .required {
+      color: #ef4444;
+    }
   </style>
 </head>
-<body>
-  <div class="container">
-    <form id="simpleForm" class="card" novalidate>
-      <div class="header">
-        <div class="logo">شعار</div>
-        <div class="title">
-          <h1>
-            <span>شركة صرح القابضة</span>
-            <span>إدارة الموارد البشرية</span>
-            <span>نموذج ادخال بيانات المتقدمين</span>
-          </h1>
+<body class="page-container">
+  <div class="top-bar">
+    <div class="brand">
+      <img src="/logo.png" alt="Logo" />
+      <div class="brand-text">إدخال بيانات المتقدمين</div>
         </div>
+    <button class="btn" onclick="window.logout()">تسجيل الخروج</button>
       </div>
 
-      <div class="section">
+  <div class="form-container">
+    <form id="candidateForm" class="card" novalidate>
+      <div class="card-header">
+        <h2>بيانات المتقدم</h2>
+      </div>
+      <div class="card-body">
         <div class="field">
-          <label for="candidateName">الاسم <span style="color:#ef4444">*</span></label>
-          <input class="input" id="candidateName" name="candidateName" placeholder="اكتب اسم المتقدم" required />
+          <label for="candidateName">الاسم الكامل <span class="required">*</span></label>
+          <input class="input" id="candidateName" name="candidateName" placeholder="أدخل اسم المتقدم" required />
         </div>
 
         <div class="field">
-          <label for="position">المنصب الوظيفي <span style="color:#ef4444">*</span></label>
+          <label for="position">المنصب الوظيفي <span class="required">*</span></label>
           <select id="position" name="position" class="input" required>
             <option value="" disabled selected>اختر المنصب</option>
-            <option value="مستشار قانوني">مستشار قانوني</option>
-            <option value="مستشار مالي">مستشار مالي</option>
-            <option value="مدير استقطاب وتوظيف">مدير استقطاب وتوظيف</option>
           </select>
         </div>
 
         <div class="field">
-          <label for="cvFile">السيرة الذاتية (PDF) <span style="color:#ef4444">*</span></label>
-          <div class="file-input" id="dropZone">
+          <label for="cvFile">السيرة الذاتية (PDF) <span class="required">*</span></label>
+          <div class="file-drop" id="dropZone">
             <input type="file" id="cvFile" name="cvFile" accept="application/pdf,.pdf" required />
-            <label for="cvFile" class="file-input-label">اختر ملف PDF أو اسحبه هنا</label>
+            <div style="font-size:40px;color:var(--brand-primary);margin-bottom:8px">📄</div>
+            <div style="font-weight:700;margin-bottom:4px">اختر ملف PDF أو اسحبه هنا</div>
+            <div class="file-name" id="fileName">الحد الأقصى: 5MB</div>
           </div>
-          <div id="fileName" class="file-name"></div>
-          <div class="file-name">الحد الأقصى للحجم: 5MB</div>
         </div>
       </div>
-
-      <div class="footer-actions">
-        <button id="submitBtn" class="btn primary" type="submit">إرسال</button>
+      <div class="card-footer" style="display:flex;justify-content:flex-end">
+        <button id="submitBtn" class="btn primary" type="submit">إرسال البيانات</button>
       </div>
     </form>
   </div>
 
   <script>
-    const API_BASE = window.API_BASE || 'http://127.0.0.1:4000';
+    // حارس وصول بدون return على المستوى العام
+    if (typeof window.requireAuth === 'function' && !window.requireAuth(['data_entry', 'admin'])) {
+      try { window.location.href = '/login'; } catch(_) {}
+    }
+    const API_BASE = window.API_BASE || (location.origin.startsWith('http') ? location.origin : '');
     const MAX_SIZE = 5 * 1024 * 1024;
 
-    const form      = document.getElementById('simpleForm');
+    const form = document.getElementById('candidateForm');
     const submitBtn = document.getElementById('submitBtn');
-    const fileEl    = document.getElementById('cvFile');
-    const fileName  = document.getElementById('fileName');
-    const dropZone  = document.getElementById('dropZone');
+    const fileEl = document.getElementById('cvFile');
+    const fileName = document.getElementById('fileName');
+    const dropZone = document.getElementById('dropZone');
+
+    // Load positions
+    async function loadPositions(){
+      try{
+        const res = await fetch(`${API_BASE}/api/positions`);
+        const data = await res.json();
+        const sel = document.getElementById('position');
+        if (!sel) return;
+        sel.innerHTML = '<option value="" disabled selected>اختر المنصب</option>' +
+          (Array.isArray(data?.data)? data.data:[]).map(p=> `<option value="${p.name}">${p.name}</option>`).join('');
+      }catch(_){ }
+    }
 
     fileEl.addEventListener('change', () => {
       const f = fileEl.files?.[0];
-      fileName.textContent = f ? `الملف المختار: ${f.name}` : '';
+      fileName.textContent = f ? `الملف المختار: ${f.name}` : 'الحد الأقصى: 5MB';
     });
 
     ['dragenter','dragover','dragleave','drop'].forEach(evt=>{
@@ -118,40 +163,46 @@
       const posVal  = document.getElementById('position').value;
       const cv      = fileEl.files?.[0];
 
-      if(!nameVal){ alert('candidateName مطلوب'); return; }
-      if(!posVal){ alert('position مطلوب'); return; }
-      if(!cv){ alert('cvFile (PDF) مطلوب'); return; }
+      if(!nameVal){ alert('الاسم مطلوب'); return; }
+      if(!posVal){ alert('المنصب مطلوب'); return; }
+      if(!cv){ alert('السيرة الذاتية (PDF) مطلوبة'); return; }
       const isPdf = cv.type === 'application/pdf' || cv.name.toLowerCase().endsWith('.pdf');
       if(!isPdf){ alert('يرجى اختيار ملف PDF فقط'); return; }
       if(cv.size > MAX_SIZE){ alert('حجم الملف كبير. الحد الأقصى 5MB.'); return; }
 
-      // هنا نستخدم FormData ليتوافق مع multer
       const fd = new FormData();
       fd.append('candidateName', nameVal);
       fd.append('position', posVal);
-      fd.append('cvFile', cv); // مهم: نفس الاسم الذي يتوقعه multer
+      fd.append('cvFile', cv);
 
       submitBtn.disabled = true;
       const oldText = submitBtn.textContent;
-      submitBtn.textContent = '... جارٍ الإرسال';
+      submitBtn.textContent = 'جارٍ الإرسال...';
 
       try{
-        const res = await fetch(`${API_BASE}/api/first`, { method:'POST', body: fd });
+        const res = await fetch(`${API_BASE}/api/first`, {
+          method:'POST',
+          headers: window.getAuthHeaders(),
+          body: fd
+        });
         const out = await res.json().catch(()=> ({}));
         if(!res.ok || out.ok === false){
-          alert(out?.error || (`تعذّر الإرسال. كود الحالة: ${res.status}`));
+          alert(out?.error || `تعذّر الإرسال. كود: ${res.status}`);
           return;
         }
-        alert(`تم الإرسال بنجاح. رقم السجل: ${out.id ?? 'غير متاح'}`);
-        form.reset(); fileName.textContent = '';
+        alert(`تم الإرسال بنجاح. رقم السجل: ${out.id ?? '—'}`);
+        form.reset();
+        fileName.textContent = 'الحد الأقصى: 5MB';
       }catch(err){
         console.error(err);
-        alert('خطأ اتصال بالخادم. تأكد أن السيرفر يعمل وأن العنوان صحيح.');
+        alert('خطأ اتصال بالخادم');
       }finally{
         submitBtn.disabled = false;
         submitBtn.textContent = oldText;
       }
     });
+
+    loadPositions();
   </script>
 </body>
 </html>

@@ -1,0 +1,328 @@
+/* ========================================
+   نظام التصميم الموحّد - شركة صرح القابضة
+   ======================================== */
+
+/* خطوط مخصصة */
+@font-face {
+  font-family: 'GE SS Two';
+  src: url('Fonts/GESSTwoMedium-Medium.otf') format('opentype');
+  font-weight: 500;
+  font-display: swap;
+}
+/* خرائط خطوط بحسب نطاق المحارف */
+@font-face {
+  font-family: 'BrandArabic';
+  src: url('Fonts/GESSTwoMedium-Medium.otf') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: 'GE SS Two Light';
+  src: url('Fonts/alfont_com_AlFont_com_GE_SS_Two_Light.otf') format('opentype');
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nexa';
+  src: url('Fonts/Nexa 2.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'BrandLatin';
+  src: url('Fonts/Nexa 2.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0100-017F, U+0180-024F;
+}
+@font-face {
+  font-family: 'Nexa';
+  src: url('Fonts/Nexa-XBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+
+/* متغيرات الألوان - الهوية البصرية */
+:root {
+  --brand-primary: #708472;    /* PANTONE 5625 C */
+  --brand-secondary: #A3B1A4;  /* PANTONE 5645 C */
+  --color-primary: #1D1D1B;    /* PANTONE Black C - نص أساسي */
+  --color-secondary: #3D3935;  /* PANTONE Black 7 C - نص ثانوي */
+  --color-muted: #898A8D;      /* PANTONE Cool gray 8 C - نص هامشي */
+  --border: #C8C8C8;           /* PANTONE 420 C - حدود */
+  --bg-page: #ffffff;          /* خلفية الصفحة */
+  --bg-card: #ffffff;          /* خلفية البطاقات */
+  --bg-light: #F8FAFC;         /* خلفية فاتحة جداً */
+  
+  /* متغيرات مشتقة */
+  --brand-gradient: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-secondary) 100%);
+  --shadow-sm: 0 4px 12px rgba(29, 29, 27, 0.06);
+  --shadow-md: 0 8px 24px rgba(29, 29, 27, 0.08);
+  --shadow-lg: 0 12px 36px rgba(29, 29, 27, 0.10);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+}
+
+/* قواعد عامة */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: 'BrandArabic','BrandLatin','GE SS Two','Nexa','Segoe UI', Tahoma, Arial, sans-serif;
+  background: var(--bg-page);
+  color: var(--color-primary);
+  line-height: 1.6;
+  font-weight: 400;
+}
+/* لغة عربية */
+:lang(ar), [dir="rtl"] {
+  font-family: 'BrandArabic','GE SS Two','Segoe UI', Tahoma, Arial, sans-serif;
+}
+/* لغة إنجليزية/لاتينية */
+:lang(en), [dir="ltr"] {
+  font-family: 'BrandLatin','Nexa','Segoe UI', Tahoma, Arial, sans-serif;
+}
+
+/* طباعة */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'BrandArabic','BrandLatin','GE SS Two','Nexa','Segoe UI', sans-serif;
+  font-weight: 500;
+  color: var(--color-primary);
+  line-height: 1.3;
+}
+
+h1 { font-size: 24px; }
+h2 { font-size: 20px; }
+h3 { font-size: 18px; }
+h4 { font-size: 16px; }
+
+/* روابط */
+a {
+  color: var(--brand-primary);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+a:hover {
+  color: var(--brand-secondary);
+  text-decoration: none;
+}
+
+/* حاويات */
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: var(--spacing-md);
+}
+
+/* شبكات */
+.grid {
+  display: grid;
+  gap: var(--spacing-md);
+}
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 900px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+}
+
+/* بطاقات */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.card-header {
+  padding: var(--spacing-md);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+.card-body {
+  padding: var(--spacing-md);
+}
+
+.card-footer {
+  padding: var(--spacing-md);
+  border-top: 1px solid var(--border);
+  background: var(--bg-light);
+}
+
+/* أزرار */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.btn:hover {
+  filter: brightness(0.98);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn.primary {
+  background: var(--brand-gradient);
+  color: #1D1D1B;
+  border-color: transparent;
+}
+
+.btn.secondary {
+  background: var(--color-secondary);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* حقول الإدخال */
+.input,
+select,
+textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--brand-secondary);
+  box-shadow: 0 0 0 3px rgba(163, 177, 164, 0.25);
+}
+
+.input:read-only,
+.input:disabled {
+  background: var(--bg-light);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+/* جداول */
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--bg-card);
+}
+
+thead th {
+  text-align: right;
+  background: var(--bg-light);
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--color-primary);
+}
+
+tbody tr:hover {
+  background: var(--bg-light);
+}
+
+/* Pills (حبوب الحالة) */
+.pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pill.accept {
+  background: #dcfce7;
+  color: #065f46;
+}
+
+.pill.hold {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.pill.reject {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* نص هامشي */
+.muted {
+  color: var(--color-muted);
+}
+
+/* Logo */
+.logo-img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+/* Utilities */
+.text-center { text-align: center; }
+.mt-sm { margin-top: var(--spacing-sm); }
+.mt-md { margin-top: var(--spacing-md); }
+.mt-lg { margin-top: var(--spacing-lg); }
+.mb-sm { margin-bottom: var(--spacing-sm); }
+.mb-md { margin-bottom: var(--spacing-md); }
+.mb-lg { margin-bottom: var(--spacing-lg); }
