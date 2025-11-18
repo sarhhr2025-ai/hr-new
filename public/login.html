@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>تسجيل الدخول - شركة صرح القابضة</title>
+  <script src="config.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preload" as="image" href="logo-ar-white.png" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(112, 132, 114, 0.05) 0%, rgba(163, 177, 164, 0.05) 100%), #ffffff;
+    }
+    /* نمط أساسي احتياطي في حال تعذّر تحميل styles.css */
+    .card{
+      background:#fff;
+      border:1px solid #C8C8C8;
+      border-radius:12px;
+      box-shadow:0 8px 24px rgba(29,29,27,0.08);
+      overflow:hidden;
+    }
+    .card-body{ padding:16px; }
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center;
+      gap:8px; padding:10px 16px; border:1px solid #C8C8C8; border-radius:12px;
+      background:#fff; color:#1D1D1B; font-weight:700; cursor:pointer;
+      transition:all .2s ease; width:auto; text-decoration:none;
+    }
+    .btn.primary{ background:linear-gradient(135deg,#708472 0%, #A3B1A4 100%); color:#1D1D1B; border-color:transparent; }
+    .btn:hover{ filter:brightness(.98); transform:translateY(-1px); }
+    .input, select, textarea{
+      width:100%; padding:12px; border:1px solid #C8C8C8; border-radius:12px;
+      background:#fff; color:#1D1D1B; font-size:14px; outline:none;
+    }
+    .input:focus, select:focus, textarea:focus{ border-color:#A3B1A4; box-shadow:0 0 0 3px rgba(163,177,164,.25); }
+    .auth-shell{
+      width: 100%;
+      max-width: 980px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+    }
+    .auth-side{
+      background: var(--brand-gradient);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+    .auth-side::before{
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(1200px 400px at 100% 0%, rgba(61,57,53,0.06), transparent 60%),
+        radial-gradient(1200px 400px at 0% 100%, rgba(137,138,141,0.06), transparent 60%);
+      pointer-events: none;
+    }
+    .brand-box{
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      color: #1D1D1B;
+    }
+    .brand-box img{
+      width: 180px;
+      height: auto;
+      margin-bottom: 12px;
+      object-fit: contain;
+      /* إزالة إطار/بطانة لإلغاء شكل الكارد حول الشعار */
+      background: transparent;
+      border-radius: 0;
+      padding: 0;
+    }
+    @media (max-width: 420px){
+      .brand-box img{ width: 120px; }
+    }
+    .brand-box h1{
+      font-size: 24px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+    .brand-box p{
+      color: #3D3935;
+      opacity: .9;
+    }
+    .auth-main{
+      padding: 28px;
+    }
+    .auth-main .card{
+      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius-lg);
+    }
+    .card {
+      margin-bottom: 16px;
+    }
+    .field {
+      margin-bottom: 16px;
+    }
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--color-primary);
+    }
+    .error-msg {
+      color: #ef4444;
+      font-size: 13px;
+      margin-top: 6px;
+      display: none;
+    }
+    .field.error .input {
+      border-color: #ef4444;
+    }
+    .field.error .error-msg {
+      display: block;
+    }
+    .link-text {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+    .link-text a {
+      color: var(--brand-primary);
+      font-weight: 700;
+    }
+    .link-text a:hover {
+      color: var(--brand-secondary);
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-shell">
+    <aside class="auth-side">
+      <div class="brand-box">
+        <img id="brandLogo" src="logo-ar-white.png" alt="شركة صرح القابضة" />
+        <h1>شركة صرح القابضة</h1>
+        <p>نظام إدارة الموارد البشرية</p>
+      </div>
+    </aside>
+    <main class="auth-main">
+
+      <form id="loginForm" class="card" novalidate>
+        <div class="card-body">
+          <h2 style="margin-bottom:20px; text-align:center">تسجيل الدخول</h2>
+          <div class="field">
+            <label for="email">البريد الإلكتروني</label>
+            <input class="input" type="email" id="email" name="email" required autocomplete="email" />
+            <span class="error-msg" id="emailErr">يرجى إدخال البريد الإلكتروني</span>
+          </div>
+          <div class="field">
+            <label for="password">كلمة المرور</label>
+            <input class="input" type="password" id="password" name="password" required autocomplete="current-password" />
+            <span class="error-msg" id="passwordErr">يرجى إدخال كلمة المرور</span>
+          </div>
+          <button class="btn primary" type="submit" id="submitBtn" style="width:100%">تسجيل الدخول</button>
+          <div class="link-text"><a href="#" id="showRegister">مستخدم جديد؟ إنشاء حساب مقيم</a></div>
+        </div>
+      </form>
+
+      <form id="registerForm" class="card" novalidate style="display:none">
+        <div class="card-body">
+          <h2 style="margin-bottom:20px; text-align:center">تسجيل مقيم جديد</h2>
+          <div class="field">
+            <label for="r_name">الاسم الكامل</label>
+            <input class="input" type="text" id="r_name" required />
+            <span class="error-msg" id="r_nameErr">يرجى إدخال الاسم</span>
+          </div>
+          <div class="field">
+            <label for="r_email">البريد الإلكتروني</label>
+            <input class="input" type="email" id="r_email" required />
+            <span class="error-msg" id="r_emailErr">يرجى إدخال البريد الإلكتروني</span>
+          </div>
+          <div class="field">
+            <label for="r_password">كلمة المرور</label>
+            <input class="input" type="password" id="r_password" required />
+            <span class="error-msg" id="r_passwordErr">يرجى إدخال كلمة المرور</span>
+          </div>
+        <div class="field">
+          <label for="r_position">منصب المقيم</label>
+            <select class="input" id="r_position" required>
+              <option value="" disabled selected>اختر المنصب</option>
+            </select>
+            <span class="error-msg" id="r_positionErr">يرجى اختيار المنصب</span>
+          </div>
+          <button class="btn primary" type="submit" id="registerBtn" style="width:100%">تسجيل</button>
+          <div class="link-text"><a href="#" id="showLogin">لدي حساب بالفعل</a></div>
+        </div>
+      </form>
+
+    </main>
+  </div>
+
+  <script>
+    // فحص تلقائي لمسارات بديلة للشعار في حال فشل التحميل
+    (function(){
+      const candidates = [
+        'logo-ar-white.png', './logo-ar-white.png', '/logo-ar-white.png',
+        'logo.png', './logo.png', '/logo.png', '/public/logo.png'
+      ];
+      const img = document.getElementById('brandLogo');
+      if (!img) return;
+      let i = 0;
+      img.onerror = function(){
+        if (i < candidates.length - 1){
+          i++;
+          img.src = candidates[i] + '?v=' + Date.now();
+        }
+      };
+      // إذا كان المسار الحالي ليس الأول، أعد ضبطه
+      img.src = candidates[0];
+    })();
+    // تعيين API_BASE تلقائيًا عند تشغيل الصفحة عبر Live Server (أي منفذ غير 4000)
+    if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+      if (location.port && location.port !== '4000') {
+        window.API_BASE = 'http://127.0.0.1:4000';
+      }
+    }
+    const API_BASE = window.API_BASE || (location.origin.startsWith('http') ? location.origin : '');
+    const form = document.getElementById('loginForm');
+    const regForm = document.getElementById('registerForm');
+    const showRegister = document.getElementById('showRegister');
+    const showLogin = document.getElementById('showLogin');
+
+    if (showRegister) showRegister.onclick = (e)=>{ e.preventDefault(); form.style.display='none'; regForm.style.display=''; loadPositions(); };
+    if (showLogin) showLogin.onclick = (e)=>{ e.preventDefault(); regForm.style.display='none'; form.style.display=''; };
+
+    async function loadPositions(){
+      try{
+        const res = await fetch(`${API_BASE}/api/evaluator-positions`);
+        const data = await res.json();
+        const sel = document.getElementById('r_position');
+        if (!sel) return;
+        sel.innerHTML = '<option value="" disabled selected>اختر المنصب</option>' +
+          (Array.isArray(data?.data)? data.data:[]).map(p=> `<option value="${p.name}">${p.name}</option>`).join('');
+      }catch(_){ }
+    }
+
+    if (regForm) regForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const name = document.getElementById('r_name').value.trim();
+      const email = document.getElementById('r_email').value.trim();
+      const password = document.getElementById('r_password').value;
+      const positionName = document.getElementById('r_position').value;
+      if (!name || !email || !password || !positionName){ alert('يرجى تعبئة جميع الحقول'); return; }
+      const btn = document.getElementById('registerBtn');
+      const old = btn.textContent; btn.disabled=true; btn.textContent='جارٍ التسجيل...';
+      try{
+        const res = await fetch(`${API_BASE}/api/auth/register`, {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ name, email, password, role:'evaluator', positionName })
+        });
+        const data = await res.json();
+        if(!res.ok || data.ok===false){ alert(data.error||`HTTP ${res.status}`); return; }
+        alert('تم إنشاء الحساب. يمكنك تسجيل الدخول الآن.');
+        regForm.style.display='none'; form.style.display='';
+      }catch(err){ alert('تعذر التسجيل'); }
+      finally{ btn.disabled=false; btn.textContent=old; }
+    });
+
+    const submitBtn = document.getElementById('submitBtn');
+    function setError(fieldId, hasError, msg){
+      const field = document.getElementById(fieldId).closest('.field');
+      const errEl = document.getElementById(fieldId + 'Err');
+      if(hasError){
+        field.classList.add('error');
+        if(errEl) errEl.textContent = msg || 'حقل مطلوب';
+      }else{
+        field.classList.remove('error');
+      }
+    }
+
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      if(!form.checkValidity()){ form.reportValidity(); return; }
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if(!email){ setError('email', true); return; }
+      if(!password){ setError('password', true); return; }
+
+      submitBtn.disabled = true;
+      const oldText = submitBtn.textContent;
+      submitBtn.textContent = 'جارٍ التحقق...';
+
+      try{
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if(!res.ok || data.ok===false){
+          const msg = data.error === 'invalid_credentials' ? 'البريد أو كلمة المرور غير صحيحة' : (data.error || `HTTP ${res.status}`);
+          alert(msg);
+          return;
+        }
+        if(data.token) localStorage.setItem('authToken', data.token);
+        if(data.user) localStorage.setItem('authUser', JSON.stringify(data.user));
+        const role = data.user?.role || 'evaluator';
+        if(role === 'data_entry') location.href = '/first';
+        else if(role === 'admin') location.href = '/evaluations';
+        else location.href = '/index';
+      }catch(err){
+        console.error(err);
+        alert('خطأ اتصال بالخادم');
+      }finally{
+        submitBtn.disabled = false;
+        submitBtn.textContent = oldText;
+      }
+    });
+  </script>
+</body>
+</html>

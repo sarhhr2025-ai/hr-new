@@ -3,234 +3,909 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>قائمة التقييمات</title>
+  <title>لوحة التحكم - شركة صرح القابضة</title>
+  <!-- Root paths for production + relative fallbacks for Live Server -->
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
   <script src="/config.js"></script>
+  <script src="/auth.js" onerror="(function(){var s=document.createElement('script');s.src='auth.js';document.head.appendChild(s);})();"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    :root{ --brand:#0e5a4a; --accent:#2aa38a; --primary:#1f2937; --bg:#f6f7fb; --card:#ffffff; --muted:#6b7280; --border:#e5e7eb; }
-    *{ box-sizing:border-box }
-    body{ margin:0; background:var(--bg); color:var(--primary); font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif }
-    .container{ max-width:1100px; margin:auto; padding:24px }
-    .card{ background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:0 6px 20px rgba(20,20,20,.06); overflow:hidden }
-    .header{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border) }
-    .header h1{ margin:0; font-size:20px }
-    .actions{ display:flex; gap:8px; flex-wrap:wrap }
-    .btn{ border:1px solid var(--border); background:#fff; border-radius:10px; padding:8px 12px; cursor:pointer; font-weight:700 }
-    .btn.primary{ background:var(--brand); color:#fff; border-color:transparent }
-    .toolbar{ display:flex; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); background:#fafafa; flex-wrap:wrap }
-    .input{ padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; font-size:14px; outline:none }
-    table{ width:100%; border-collapse:separate; border-spacing:0 }
-    thead th{ text-align:right; background:#f8fafc; color:#111827; font-weight:700; font-size:13px; padding:12px; border-bottom:1px solid var(--border) }
-    tbody td{ padding:10px 12px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:top; }
-    tbody tr:hover{ background:#fafafa }
-    .pill{ display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700 }
-    .pill.accept{ background:#dcfce7; color:#065f46 }
-    .pill.hold{ background:#fef9c3; color:#854d0e }
-    .pill.reject{ background:#fee2e2; color:#991b1b }
-    .muted{ color:var(--muted) }
-    .pagination{ display:flex; gap:6px; padding:12px 16px; justify-content:flex-end }
+    html, body { height: 100%; }
+    body { margin: 0; background: var(--bg-page); }
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr; /* السايدبار يساراً ثم المحتوى */
+      min-height: 100dvh;
+      width: 100vw;
+      align-items: stretch;
+    }
+    
+    /* Sidebar */
+    .sidebar {
+      background: var(--brand-gradient);
+      border-inline-end: 1px solid var(--border);
+      padding: var(--spacing-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      grid-column: 1;              /* السايدبار في العمود الأول (يسار) */
+      position: sticky;
+      top: 0;
+      height: 100dvh;              /* امتداد طول الصفحة */
+      overflow-y: auto;
+    }
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .sidebar-logo img {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-sm);
+      background: #fff;
+      padding: 4px;
+    }
+    .sidebar-logo-text {
+      color: #1D1D1B;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .nav-item {
+      display: block;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      color: #1D1D1B;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: right;
+      font-family: inherit;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+    }
+    .nav-item:hover {
+      background: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-item.active {
+      background: #ffffff;
+      border-color: transparent;
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-item.logout {
+      margin-top: auto;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    
+    /* Content */
+    .content {
+      /* تقليل الفراغ العلوي */
+      padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
+      overflow: visible;
+      grid-column: 2;              /* المحتوى في العمود الثاني (يمين) */
+      min-height: 100dvh;
+    }
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--spacing-lg);
+    }
+    .page-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--color-primary);
+    }
+    
+    /* KPIs */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-lg);
+    }
+    .kpi {
+      background: linear-gradient(180deg, #ffffff 40%, rgba(112, 132, 114, 0.05));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-md);
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-label {
+      color: var(--color-muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 900;
+      color: var(--brand-primary);
+    }
+    .kpi.accept .kpi-value { color: var(--brand-primary); }
+    .kpi.hold .kpi-value { color: var(--brand-secondary); }
+    .kpi.reject .kpi-value { color: var(--color-secondary); }
+    
+    /* Charts */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-lg);
+    }
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .chart-header {
+      padding: var(--spacing-md);
+      border-bottom: 1px solid var(--border);
+    }
+    .chart-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .chart-body {
+      padding: var(--spacing-md);
+      height: 240px;
+    }
+    
+    /* Table */
+    .table-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      padding: var(--spacing-md);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-light);
+    }
+    .table-wrapper {
+      overflow: auto;
+      max-height: 60vh;
+    }
+    .pagination {
+      display: flex;
+      gap: 8px;
+      padding: var(--spacing-sm);
+      justify-content: flex-end;
+      border-top: 1px solid var(--border);
+    }
+    
+    /* Sections */
+    .section { display: none; }
+    .section.active { display: block; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1200;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal-card {
+      background: #fff;
+      border-radius: 18px;
+      width: min(720px, 100%);
+      max-height: 90vh;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.18);
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--color-primary);
+    }
+    .modal-close {
+      border: none;
+      background: transparent;
+      font-size: 26px;
+      cursor: pointer;
+      color: var(--color-muted);
+    }
+    .modal-body {
+      padding: 0 24px 24px;
+      overflow-y: auto;
+    }
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .detail-table td {
+      border-bottom: 1px solid #eee;
+      padding: 12px 6px;
+      vertical-align: top;
+      font-size: 14px;
+    }
+    .detail-table td:first-child {
+      width: 220px;
+      color: var(--color-primary);
+      font-weight: 700;
+      background: #fafafa;
+    }
+    .detail-table tr:last-child td { border-bottom: none; }
+    
+    /* Field */
+    .field { margin-bottom: var(--spacing-md); }
+    .field label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
+    
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        inset-inline-start: 0;      /* على اليسار في RTL */
+        width: 280px;
+        transform: translateX(110%);
+        transition: transform 0.2s ease;
+        z-index: 1000;
+      }
+      body.sidebar-open .sidebar { transform: translateX(0); }
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.35);
+        z-index: 900;
+        display: none;
+      }
+      body.sidebar-open .overlay { display: block; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chart-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="card">
-      <div class="header">
-        <h1>قائمة التقييمات</h1>
-        <div class="actions">
-          <a class="btn" href="/index">نموذج التقييم</a>
-          <a class="btn" href="/first">ادخال بيانات المتقدم</a>
-        </div>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <img src="/logo.png" alt="Logo" />
+        <div class="sidebar-logo-text">لوحة التحكم</div>
       </div>
-      <div class="toolbar">
-        <input class="input" id="q" placeholder="بحث بالاسم/الوظيفة/التوصية" style="min-width:260px" />
-        <select class="input" id="filterRec">
-          <option value="">كل التوصيات</option>
-          <option value="accept">مقبول</option>
-          <option value="hold">قيد المتابعة</option>
-          <option value="reject">مرفوض</option>
-        </select>
-      </div>
-      <div style="overflow:auto; max-height:50vh">
-        <table>
-          <thead>
-            <tr>
-              <th>رقم</th>
-              <th>رقم المقابلة</th>
-              <th>الاسم</th>
-              <th>الوظيفة</th>
-              <th>رقم وظيفي</th>
-              <th>التاريخ</th>
-              <th>التوصية</th>
-            </tr>
-          </thead>
-          <tbody id="rows">
-            <tr><td colspan="7" class="muted">جاري التحميل...</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="pagination" id="pager" hidden></div>
-    </div>
+      <button class="nav-item active" data-target="dashboard">نظرة عامة</button>
+      <button class="nav-item" data-target="candidates">معلومات المتقدمين</button>
+      <button class="nav-item" data-target="evaluations">قائمة التقييمات</button>
+      <button class="nav-item" data-target="positions" id="navPositions">وظائف المتقدمين</button>
+      <button class="nav-item" data-target="evaluatorPositions" id="navEvaluatorPositions">مناصب المقيمين</button>
+      <button class="nav-item logout" onclick="window.logout()">تسجيل الخروج</button>
+    </aside>
 
-    <div class="card" style="margin-top:16px">
-      <div class="header"><h1 style="font-size:18px">تفاصيل التقييم</h1></div>
-      <div class="toolbar" id="detailsEmpty">اختر سجلاً من الجدول لعرض التفاصيل.</div>
-      <div id="details" style="display:none; padding:16px 16px 20px">
-        <div class="grid" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px">
-          <div><div class="muted">رقم السجل</div><div id="d_id"></div></div>
-          <div><div class="muted">رقم المقابلة</div><div id="d_interview"></div></div>
-          <div><div class="muted">رقم وظيفي</div><div id="d_job"></div></div>
-          <div><div class="muted">الاسم</div><div id="d_name"></div></div>
-          <div><div class="muted">الوظيفة</div><div id="d_position"></div></div>
-          <div><div class="muted">التاريخ</div><div id="d_date"></div></div>
+    <main class="content">
+      <!-- Dashboard Section -->
+      <section id="dashboard" class="section active">
+        <div class="page-header">
+          <h1 class="page-title">نظرة عامة</h1>
+          <button class="btn" id="toggleSidebar">القائمة</button>
         </div>
-        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0"/>
-        <div class="grid" style="display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px">
-          <div><div class="muted">التقييم الفني</div><div id="d_tech"></div></div>
-          <div><div class="muted">الذكاء</div><div id="d_iq"></div></div>
-          <div><div class="muted">التواصل</div><div id="d_comm"></div></div>
-          <div><div class="muted">التطوير</div><div id="d_growth"></div></div>
-          <div><div class="muted">الالتزام</div><div id="d_disc"></div></div>
-        </div>
-        <div class="grid" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:12px" id="customScores"></div>
-        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0"/>
-        <div class="grid" style="display:grid; grid-template-columns:1fr 1fr; gap:12px">
-          <div>
-            <div class="muted">التوصية</div>
-            <div id="d_rec"></div>
+        <div class="kpis" id="kpis">
+          <div class="kpi">
+            <div class="kpi-label">إجمالي التقييمات</div>
+            <div class="kpi-value" id="k_total">—</div>
           </div>
-          <div>
-            <div class="muted">ملاحظات التوصية</div>
-            <div id="d_rec_notes"></div>
+          <div class="kpi accept">
+            <div class="kpi-label">مقبول</div>
+            <div class="kpi-value" id="k_accept">—</div>
+          </div>
+          <div class="kpi hold">
+            <div class="kpi-label">قيد المتابعة</div>
+            <div class="kpi-value" id="k_hold">—</div>
+          </div>
+          <div class="kpi reject">
+            <div class="kpi-value" id="k_reject">—</div>
+            <div class="kpi-label">مرفوض</div>
           </div>
         </div>
-        <div class="grid" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px">
-          <div><div class="muted">اسم المقيم</div><div id="d_eval_name"></div></div>
-          <div><div class="muted">منصب المقيم</div><div id="d_eval_title"></div></div>
+        <div class="chart-grid">
+          <div class="chart-card">
+            <div class="chart-header"><h3>التوصيات</h3></div>
+            <div class="chart-body"><canvas id="chartRecommendations"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header"><h3>متوسطات القياس</h3></div>
+            <div class="chart-body"><canvas id="chartAverages"></canvas></div>
+          </div>
         </div>
-        <div style="margin-top:12px">
-          <div class="muted">التقرير</div>
-          <div id="d_report" style="white-space:pre-wrap"></div>
+      </section>
+
+      <!-- Candidates Section -->
+      <section id="candidates" class="section">
+        <div class="page-header">
+          <h1 class="page-title">معلومات المتقدمين</h1>
+          <button class="btn" id="toggleSidebar2">القائمة</button>
+          <button class="btn" id="reloadCandidates">تحديث</button>
         </div>
-        <div class="muted" style="margin-top:12px">تاريخ الإدخال: <span id="d_created"></span></div>
+        <div class="table-card">
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>رقم المقابلة العام</th>
+                  <th>رقم المقابلة الوظيفي</th>
+                  <th>الاسم</th>
+                  <th>الوظيفة</th>
+                  <th>التاريخ</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="candidatesRows">
+                <tr><td colspan="5" class="muted">جاري التحميل...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Evaluations Section -->
+      <section id="evaluations" class="section">
+        <div class="page-header">
+          <h1 class="page-title">قائمة التقييمات</h1>
+          <button class="btn" id="toggleSidebar3">القائمة</button>
+        </div>
+        <div class="table-card">
+          <div class="toolbar">
+            <input class="input" id="q" placeholder="بحث بالاسم/الوظيفة..." style="flex:1; min-width:240px" />
+            <select class="input" id="filterRec" style="width:180px">
+              <option value="">كل التوصيات</option>
+              <option value="accept">مقبول</option>
+              <option value="hold">قيد المتابعة</option>
+              <option value="reject">مرفوض</option>
+            </select>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>رقم المقابلة العام</th>
+                  <th>رقم المقابلة الوظيفي</th>
+                  <th>الاسم</th>
+                  <th>الوظيفة</th>
+                  <th>التاريخ</th>
+                  <th>التوصية</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="evaluationsRows">
+                <tr><td colspan="7" class="muted">جاري التحميل...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination" id="pager" hidden></div>
+        </div>
+      </section>
+
+      <!-- Positions Section -->
+      <section id="positions" class="section">
+        <div class="page-header">
+          <h1 class="page-title">إدارة وظائف المتقدمين</h1>
+          <button class="btn" id="toggleSidebar4">القائمة</button>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <div style="display:flex; gap:10px; margin-bottom:var(--spacing-md)">
+              <input class="input" id="posName" placeholder="اسم المنصب" style="flex:1" />
+              <button class="btn primary" id="addPosBtn">إضافة</button>
+            </div>
+            <div id="posList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Evaluator Positions Section -->
+      <section id="evaluatorPositions" class="section">
+        <div class="page-header">
+          <h1 class="page-title">إدارة مناصب المقيمين</h1>
+          <button class="btn" id="toggleSidebar5">القائمة</button>
+        </div>
+        <div class="card">
+          <div class="card-body">
+            <div style="display:flex; gap:10px; margin-bottom:var(--spacing-md)">
+              <input class="input" id="ePosName" placeholder="اسم المنصب للمقيم" style="flex:1" />
+              <button class="btn primary" id="addEPosBtn">إضافة</button>
+            </div>
+            <div id="ePosList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div class="overlay" id="overlay"></div>
+    <!-- hidden input used to replace candidate CV -->
+    <input type="file" id="cvReplace" accept="application/pdf,.pdf" style="display:none" />
+    <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="detailModalTitle">تفاصيل التقييم</h2>
+          <button class="modal-close" id="detailModalClose" aria-label="إغلاق">×</button>
+        </div>
+        <div class="modal-body">
+          <table class="detail-table" id="detailModalBody"></table>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    if (typeof window.API_BASE === 'undefined' || !window.API_BASE){ window.API_BASE = (location.origin && location.origin.startsWith('http')) ? location.origin : ''; }
+    // Dev-friendly auth guard (بدون return على المستوى العام)
+    if (typeof window.requireAuth === 'function' && !window.requireAuth(['data_entry', 'admin', 'evaluator'])) {
+      try { window.location.href = '/login'; } catch(_) {}
+    }
+    // Fallbacks if auth helpers لم تُحمّل لسبب ما
+    if (typeof window.getAuthHeaders !== 'function') {
+      window.getAuthHeaders = function(){ return {}; };
+    }
+    // Ensure API points to Node server when opened via Live Server
+    if ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port && location.port !== '4000') {
+      window.API_BASE = 'http://127.0.0.1:4000';
+    }
+    if (typeof window.API_BASE === 'undefined' || !window.API_BASE) {
+      window.API_BASE = (location.origin && location.origin.startsWith('http')) ? location.origin : '';
+    }
 
     const state = { all: [], page: 1, size: 20, q: '', rec: '' };
-    function recPill(v){ const c=v==='accept'?'accept':v==='reject'?'reject':v==='hold'?'hold':''; return `<span class="pill ${c}">${v||''}</span>`; }
+    let detailModalEl = null;
+    let detailModalBody = null;
+    let detailModalTitle = null;
+    function recPill(v){ return `<span class="pill ${v}">${v==='accept'?'مقبول':v==='hold'?'قيد المتابعة':v==='reject'?'مرفوض':''}</span>`; }
     function fmtDate(s){ return (s||'').slice(0,10); }
-    function escapeHtml(s){ return String(s??'').replace(/[&<>"]?/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]||ch)); }
+    function escapeHtml(s){ return String(s??'').replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]||ch)); }
+    function safeNum(v){ const n = Number(v); return Number.isFinite(n) ? n : null; }
+    function avg(nums){ const a = nums.filter(n => Number.isFinite(n)); if(!a.length) return null; return a.reduce((x,y)=>x+y,0)/a.length; }
+    function showEvaluationDetails(record){
+      if (!record || !detailModalEl || !detailModalBody || !detailModalTitle) return;
+      const rows = [
+        ['رقم السجل', record.id ?? '—'],
+        ['رقم المقابلة العام', record.interview_number ?? '—'],
+        ['رقم المقابلة الوظيفي', record.job_number ?? '—'],
+        ['اسم المتقدم', record.candidate ?? '—'],
+        ['الوظيفة', record.position ?? '—'],
+        ['تاريخ المقابلة', fmtDate(record.interview_date)],
+        ['التوصية', record.recommendation ?? '—'],
+        ['ملاحظات التوصية', record.rec_notes ?? '—'],
+        ['التقرير', record.report ?? '—'],
+        ['اسم المقيم', record.evaluator_name ?? '—'],
+        ['منصب المقيم', record.evaluator_title ?? '—'],
+        ['التقييم الفني', record.tech ?? '—'],
+        ['تقييم الذكاء', record.iq ?? '—'],
+        ['مهارات التواصل', record.communication ?? '—'],
+        ['قابلية التطوير', record.growth ?? '—'],
+        ['الالتزام والسلوك', record.discipline ?? '—']
+      ];
+      detailModalTitle.textContent = `تفاصيل التقييم #${record.id ?? '—'}`;
+      detailModalBody.innerHTML = rows.map(([label,value])=>`<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(String(value ?? '—'))}</td></tr>`).join('');
+      detailModalEl.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+    function hideEvaluationDetails(){
+      if (!detailModalEl) return;
+      detailModalEl.classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    // Navigation + persistence
+    function setActive(target){
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      const section = document.getElementById(target);
+      const navBtn = document.querySelector(`.nav-item[data-target="${target}"]`);
+      if (section) section.classList.add('active');
+      if (navBtn) navBtn.classList.add('active');
+      localStorage.setItem('adminPanelActive', target);
+      if (target === 'candidates') loadCandidates();
+      if (target === 'evaluations') renderEvaluations();
+      if (target === 'positions') loadPositions();
+      if (target === 'evaluatorPositions') loadEvaluatorPositions();
+      // Close sidebar on mobile after navigation
+      document.body.classList.remove('sidebar-open');
+    }
+    document.querySelectorAll('.nav-item[data-target]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        setActive(btn.getAttribute('data-target'));
+      });
+    });
+    // احتياط: تفويض أحداث عام لضمان عمل الأزرار حتى إن فشل ربط مباشر
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest && e.target.closest('.nav-item[data-target]');
+      if (btn) {
+        e.preventDefault();
+        const target = btn.getAttribute('data-target');
+        setActive(target);
+      }
+    });
+
+    // Hide positions for non-admin
+    try {
+      const user = JSON.parse(localStorage.getItem('authUser')||'null');
+      if (user?.role !== 'admin') {
+        const navPos = document.getElementById('navPositions');
+        if (navPos) navPos.style.display = 'none';
+        const navEPos = document.getElementById('navEvaluatorPositions');
+        if (navEPos) navEPos.style.display = 'none';
+      }
+    } catch(_) {}
+
+    // Load & Render Evaluations
+    async function loadEvaluations(){
+      try{
+        const res = await fetch(`${window.API_BASE}/api/evaluations`, { headers: window.getAuthHeaders() });
+        const data = await res.json();
+        state.all = Array.isArray(data?.data) ? data.data : [];
+        state.page = 1;
+        renderEvaluations();
+      }catch(e){
+        document.getElementById('evaluationsRows').innerHTML = `<tr><td colspan="7" class="muted">تعذر تحميل البيانات</td></tr>`;
+      }
+    }
 
     function applyFilters(){
       const q = state.q.trim().toLowerCase();
       const rec = state.rec;
       let list = state.all;
-      if (q){
+      if (q) {
         list = list.filter(r =>
           String(r.candidate||'').toLowerCase().includes(q) ||
           String(r.position||'').toLowerCase().includes(q) ||
           String(r.recommendation||'').toLowerCase().includes(q)
         );
       }
-      if (rec){ list = list.filter(r => String(r.recommendation||'')===rec); }
+      if (rec) list = list.filter(r => String(r.recommendation||'')===rec);
       return list;
     }
 
-    function render(){
-      const rowsEl = document.getElementById('rows');
+    function renderEvaluations(){
+      const rowsEl = document.getElementById('evaluationsRows');
       const pagerEl = document.getElementById('pager');
       const list = applyFilters();
-      const total = list.length; const pages = Math.max(1, Math.ceil(total / state.size));
+      const total = list.length;
+      const pages = Math.max(1, Math.ceil(total / state.size));
+      
+      // Update KPIs
+      try{
+        const counts = list.reduce((acc,r)=>{ acc[String(r.recommendation||'').trim()] = (acc[String(r.recommendation||'').trim()]||0)+1; return acc; },{});
+        document.getElementById('k_total').textContent = String(total);
+        document.getElementById('k_accept').textContent = String(counts['accept']||0);
+        document.getElementById('k_hold').textContent = String(counts['hold']||0);
+        document.getElementById('k_reject').textContent = String(counts['reject']||0);
+        
+        // Charts
+        const recCanvas = document.getElementById('chartRecommendations');
+        if (recCanvas && window.Chart){
+          const ctx = recCanvas.getContext('2d');
+          if (window.__recChart) window.__recChart.destroy();
+          window.__recChart = new Chart(ctx, {
+            type:'doughnut',
+            data:{ labels:['مقبول','قيد المتابعة','مرفوض'], datasets:[{ data:[counts['accept']||0, counts['hold']||0, counts['reject']||0], backgroundColor:['#708472','#A3B1A4','#3D3935'] }] },
+            options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' }}}
+          });
+        }
+        const avgCanvas = document.getElementById('chartAverages');
+        if (avgCanvas && window.Chart){
+          const ctx2 = avgCanvas.getContext('2d');
+          const tech = avg(list.map(r=> Number(r.tech)||0))||0;
+          const iq = avg(list.map(r=> Number(r.iq)||0))||0;
+          const comm = avg(list.map(r=> Number(r.communication)||0))||0;
+          const growth = avg(list.map(r=> Number(r.growth)||0))||0;
+          const disc = avg(list.map(r=> Number(r.discipline)||0))||0;
+          if (window.__avgChart) window.__avgChart.destroy();
+          window.__avgChart = new Chart(ctx2, {
+            type:'bar',
+            data:{ labels:['فني','ذكاء','تواصل','تطوير','التزام'], datasets:[{ data:[tech,iq,comm,growth,disc], backgroundColor:'#708472' }] },
+            options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, max:100 }}}
+          });
+        }
+      }catch(_){ }
+      
+      // Table
       if (state.page > pages) state.page = pages;
-      const start = (state.page-1)*state.size; const pageItems = list.slice(start, start+state.size);
+      const start = (state.page-1)*state.size;
+      const pageItems = list.slice(start, start+state.size);
       if (!pageItems.length){ rowsEl.innerHTML = `<tr><td colspan="7" class="muted">لا توجد بيانات</td></tr>`; pagerEl.hidden = true; return; }
       rowsEl.innerHTML = pageItems.map(r=>`
-        <tr data-id="${r.id}">
+        <tr>
           <td>${r.id}</td>
-          <td>${r.interview_number}</td>
+          <td>${r.interview_number ?? '—'}</td>
+          <td>${r.job_number ?? '—'}</td>
           <td>${escapeHtml(r.candidate||'')}</td>
           <td>${escapeHtml(r.position||'')}</td>
-          <td>${r.job_number ?? ''}</td>
           <td>${fmtDate(r.interview_date)}</td>
           <td>${recPill(r.recommendation||'')}</td>
+          <td>
+            <button class="btn" data-edit="${r.id}">تعديل</button>
+            <button class="btn" data-view="${r.id}" data-interview="${r.interview_number ?? ''}" data-job="${r.job_number ?? ''}">عرض</button>
+          </td>
         </tr>
       `).join('');
-      rowsEl.querySelectorAll('tr[data-id]').forEach(tr=>{
-        tr.onclick = ()=>{
-          const id = Number(tr.getAttribute('data-id'));
-          const item = state.all.find(x=>x.id===id);
-          if (item) showDetails(item);
-        };
-      });
       pagerEl.hidden = (pages<=1);
       if (!pagerEl.hidden){
-        const makeBtn = (p,t)=>`<button class="btn" data-page="${p}" ${p===state.page?'disabled':''}>${t}</button>`;
         let html = '';
-        html += makeBtn(1,'الأولى');
-        html += makeBtn(Math.max(1,state.page-1),'السابق');
-        html += `<span class="muted" style="padding:8px 6px">صفحة ${state.page} من ${pages}</span>`;
-        html += makeBtn(Math.min(pages,state.page+1),'التالي');
-        html += makeBtn(pages,'الأخيرة');
+        html += `<button class="btn" data-page="1" ${1===state.page?'disabled':''}>الأولى</button>`;
+        html += `<button class="btn" data-page="${Math.max(1,state.page-1)}" ${state.page===1?'disabled':''}>السابق</button>`;
+        html += `<span class="muted" style="padding:8px">صفحة ${state.page} من ${pages}</span>`;
+        html += `<button class="btn" data-page="${Math.min(pages,state.page+1)}" ${state.page===pages?'disabled':''}>التالي</button>`;
+        html += `<button class="btn" data-page="${pages}" ${pages===state.page?'disabled':''}>الأخيرة</button>`;
         pagerEl.innerHTML = html;
         pagerEl.querySelectorAll('button[data-page]').forEach(b=>{
-          b.onclick = ()=>{ state.page = Number(b.getAttribute('data-page')); render(); };
+          b.onclick = ()=>{ state.page = Number(b.getAttribute('data-page')); renderEvaluations(); };
         });
       }
+      rowsEl.querySelectorAll('button[data-view]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const id = Number(btn.getAttribute('data-view'));
+          const record = state.all.find(r => Number(r.id) === id);
+          if (!record){ alert('تعذر العثور على السجل'); return; }
+          showEvaluationDetails(record);
+        });
+      });
+      rowsEl.querySelectorAll('button[data-edit]').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          const id = Number(btn.getAttribute('data-edit'));
+          const record = state.all.find(r => Number(r.id) === id);
+          if (!record){ alert('تعذر العثور على السجل'); return; }
+          const candidate = prompt('اسم المتقدم', record.candidate || '');
+          if (candidate === null) return;
+          const position = prompt('الوظيفة', record.position || '');
+          if (position === null) return;
+          const interviewDate = prompt('تاريخ المقابلة (YYYY-MM-DD)', fmtDate(record.interview_date));
+          if (interviewDate === null) return;
+          const recommendation = prompt('التوصية (accept/hold/reject)', record.recommendation || '');
+          if (recommendation === null) return;
+          const recNotes = prompt('ملاحظات إضافية', record.rec_notes || '');
+          if (recNotes === null) return;
+          const body = {};
+          if ((candidate ?? '').trim() !== (record.candidate ?? '')) body.candidate = candidate.trim();
+          if ((position ?? '').trim() !== (record.position ?? '')) body.position = position.trim();
+          if ((interviewDate ?? '').trim() !== fmtDate(record.interview_date)) body.interview_date = interviewDate.trim();
+          if ((recommendation ?? '').trim() !== (record.recommendation ?? '')) body.recommendation = recommendation.trim();
+          if ((recNotes ?? '').trim() !== (record.rec_notes ?? '')) body.rec_notes = recNotes.trim();
+          if (!Object.keys(body).length){ alert('لا يوجد تغيير'); return; }
+          try{
+            const res = await fetch(`${window.API_BASE}/api/evaluations/${id}`, {
+              method:'PATCH',
+              headers: { 'Content-Type':'application/json', ...window.getAuthHeaders() },
+              body: JSON.stringify(body)
+            });
+            const payload = await res.json().catch(()=>({}));
+            if (!res.ok || payload?.ok === false){
+              alert(payload?.error || 'فشل تعديل السجل');
+              return;
+            }
+            await loadEvaluations();
+          }catch(_){
+            alert('خطأ في الاتصال بالخادم');
+          }
+        });
+      });
     }
 
-    async function loadData(){
-      const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort('timeout'), 12000);
+    // Load Candidates
+    async function loadCandidates(){
       try{
-        const res = await fetch(`${window.API_BASE}/api/evaluations`, { signal: ctrl.signal });
+        const tBody = document.getElementById('candidatesRows');
+        if (!tBody) return;
+        tBody.innerHTML = '<tr><td colspan="5" class="muted">جاري التحميل...</td></tr>';
+        const res = await fetch(`${window.API_BASE}/api/first`, { headers: window.getAuthHeaders() });
         const data = await res.json();
-        state.all = Array.isArray(data?.data) ? data.data : (Array.isArray(data)?data:[]);
-        state.page = 1; render();
-      }catch(e){
-        document.getElementById('rows').innerHTML = `<tr><td colspan="7" class="muted">تعذر تحميل البيانات</td></tr>`;
-      }finally{ clearTimeout(to); }
+        const list = Array.isArray(data?.data)? data.data : [];
+        if (!list.length){ tBody.innerHTML = '<tr><td colspan="5" class="muted">لا توجد بيانات</td></tr>'; return; }
+        tBody.innerHTML = list.map(r=> `
+          <tr>
+            <td>${r.id ?? '—'}</td>
+            <td>${r.job_number ?? '—'}</td>
+            <td>${escapeHtml(r.candidate_name||'')}</td>
+            <td>${escapeHtml(r.position_name||'')}</td>
+            <td>${fmtDate(r.created_at)}</td>
+            <td>
+              <button class="btn" data-edit-c="${r.id}">تعديل</button>
+              <button class="btn" data-cv-c="${r.id}">استبدال الملف</button>
+            </td>
+          </tr>
+        `).join('');
+        
+        // Edit handler
+        tBody.querySelectorAll('button[data-edit-c]').forEach(b=>{
+          b.onclick = async ()=>{
+            const id = b.getAttribute('data-edit-c');
+            try{
+              // احصل على القيم الحالية
+              const r = await fetch(`${window.API_BASE}/api/first/candidate/${id}`, { headers: window.getAuthHeaders() })
+                .then(x=>x.json()).catch(()=>null);
+              const currentName = r?.data?.candidateName || '';
+              const currentPos  = r?.data?.position || '';
+              const name = prompt('اسم المتقدم', currentName);
+              if (name === null) return;
+              const position = prompt('المنصب الوظيفي', currentPos);
+              if (position === null) return;
+              const body = { candidateName: String(name).trim(), position: String(position).trim() };
+              if (!body.candidateName && !body.position){ alert('لا يوجد تغيير'); return; }
+              const res = await fetch(`${window.API_BASE}/api/first/${id}`, {
+                method:'PATCH',
+                headers: { 'Content-Type':'application/json', ...window.getAuthHeaders() },
+                body: JSON.stringify(body)
+              });
+              if (!res.ok){
+                const d = await res.json().catch(()=>({}));
+                alert(d.error || 'فشل التعديل');
+                return;
+              }
+              await loadCandidates();
+            }catch(_){
+              alert('تعذر تعديل السجل');
+            }
+          };
+        });
+
+        // Replace CV handler
+        const cvInput = document.getElementById('cvReplace');
+        tBody.querySelectorAll('button[data-cv-c]').forEach(b=>{
+          b.onclick = ()=>{
+            const id = b.getAttribute('data-cv-c');
+            if (!cvInput) return;
+            cvInput.dataset.targetId = id;
+            cvInput.click();
+          };
+        });
+      }catch(_){ }
     }
 
-    function showDetails(r){
-      document.getElementById('detailsEmpty').style.display = 'none';
-      const box = document.getElementById('details'); box.style.display = '';
-      const set = (id, v)=>{ const el = document.getElementById(id); if (el) el.textContent = v==null?'':String(v); };
-      set('d_id', r.id);
-      set('d_interview', r.interview_number);
-      set('d_job', r.job_number ?? '');
-      set('d_name', r.candidate ?? '');
-      set('d_position', r.position ?? '');
-      set('d_date', fmtDate(r.interview_date));
-      set('d_tech', r.tech ?? '');
-      set('d_iq', r.iq ?? '');
-      set('d_comm', r.communication ?? '');
-      set('d_growth', r.growth ?? '');
-      set('d_disc', r.discipline ?? '');
-      const cust = [];
-      for (let i=1;i<=5;i++){
-        const label = r[`custom_label${i}`];
-        const score = r[`custom_score${i}`];
-        if (label || (score!=null)){
-          cust.push(`<div><div class="muted">${escapeHtml(label||`مخصص ${i}`)}</div><div>${score??''}</div></div>`);
-        }
-      }
-      document.getElementById('customScores').innerHTML = cust.join('');
-      document.getElementById('d_rec').innerHTML = recPill(r.recommendation||'');
-      set('d_rec_notes', r.rec_notes ?? '');
-      set('d_eval_name', r.evaluator_name ?? '');
-      set('d_eval_title', r.evaluator_title ?? '');
-      set('d_report', r.report ?? '');
-      set('d_created', r.created_at ?? '');
+    // Load Positions
+    async function loadPositions(){
+      try{
+        const box = document.getElementById('posList');
+        if (!box) return;
+        const res = await fetch(`${window.API_BASE}/api/positions`);
+        const data = await res.json();
+        const list = Array.isArray(data?.data) ? data.data : [];
+        box.innerHTML = list.length ? list.map(p=>
+          `<div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;margin:6px 0;background:var(--bg-light)">
+            <span>${p.name}</span>
+            <button class="btn" data-del-p="${p.id}">حذف</button>
+          </div>`
+        ).join('') : '<div class="muted">لا توجد وظائف</div>';
+        
+        box.querySelectorAll('button[data-del-p]').forEach(b=>{
+          b.onclick = async ()=>{
+            const res = await fetch(`${window.API_BASE}/api/positions/${b.getAttribute('data-del-p')}`, { method:'DELETE', headers: window.getAuthHeaders() });
+            if (!res.ok) { alert('فشل الحذف'); return; }
+            await loadPositions();
+          };
+        });
+      }catch(_){ }
+    }
+
+    // Load Evaluator Positions
+    async function loadEvaluatorPositions(){
+      try{
+        const box = document.getElementById('ePosList');
+        if (!box) return;
+        const res = await fetch(`${window.API_BASE}/api/evaluator-positions`);
+        const data = await res.json();
+        const list = Array.isArray(data?.data) ? data.data : [];
+        box.innerHTML = list.length ? list.map(p=>
+          `<div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;margin:6px 0;background:var(--bg-light)">
+            <span>${p.name}</span>
+            <button class="btn" data-del-ep="${p.id}">حذف</button>
+          </div>`
+        ).join('') : '<div class="muted">لا توجد مناصب للمقيمين</div>';
+        
+        box.querySelectorAll('button[data-del-ep]').forEach(b=>{
+          b.onclick = async ()=>{
+            const res = await fetch(`${window.API_BASE}/api/evaluator-positions/${b.getAttribute('data-del-ep')}`, { method:'DELETE', headers: window.getAuthHeaders() });
+            if (!res.ok) { alert('فشل الحذف'); return; }
+            await loadEvaluatorPositions();
+          };
+        });
+      }catch(_){ }
     }
 
     document.addEventListener('DOMContentLoaded', ()=>{
-      document.getElementById('q').addEventListener('input', e=>{ state.q = e.target.value; state.page = 1; render(); });
-      document.getElementById('filterRec').addEventListener('change', e=>{ state.rec = e.target.value; state.page = 1; render(); });
-      loadData();
+      document.getElementById('q')?.addEventListener('input', e=>{ state.q = e.target.value; state.page = 1; renderEvaluations(); });
+      document.getElementById('filterRec')?.addEventListener('change', e=>{ state.rec = e.target.value; state.page = 1; renderEvaluations(); });
+      
+      const reloadBtn = document.getElementById('reloadCandidates');
+      if (reloadBtn) reloadBtn.onclick = ()=> loadCandidates();
+      
+      const addPosBtn = document.getElementById('addPosBtn');
+      if (addPosBtn) addPosBtn.onclick = async ()=>{
+        const name = document.getElementById('posName').value.trim();
+        if (!name) { alert('أدخل اسم المنصب'); return; }
+        const res = await fetch(`${window.API_BASE}/api/positions`, { method:'POST', headers: { 'Content-Type':'application/json', ...window.getAuthHeaders() }, body: JSON.stringify({ name }) });
+        if (!res.ok) { const d = await res.json().catch(()=>({})); alert(d.error||'فشل الإضافة'); return; }
+        document.getElementById('posName').value = '';
+        await loadPositions();
+      };
+
+      const addEPosBtn = document.getElementById('addEPosBtn');
+      if (addEPosBtn) addEPosBtn.onclick = async ()=>{
+        const name = document.getElementById('ePosName').value.trim();
+        if (!name) { alert('أدخل اسم منصب المقيم'); return; }
+        const res = await fetch(`${window.API_BASE}/api/evaluator-positions`, { method:'POST', headers: { 'Content-Type':'application/json', ...window.getAuthHeaders() }, body: JSON.stringify({ name }) });
+        if (!res.ok) { const d = await res.json().catch(()=>({})); alert(d.error||'فشل الإضافة'); return; }
+        document.getElementById('ePosName').value = '';
+        await loadEvaluatorPositions();
+      };
+      
+      loadEvaluations();
+      loadCandidates();
+      // Restore last active tab
+      const saved = localStorage.getItem('adminPanelActive') || 'dashboard';
+      setActive(saved);
+      // Sidebar toggles (mobile)
+      const toggleIds = ['toggleSidebar','toggleSidebar2','toggleSidebar3','toggleSidebar4','toggleSidebar5'];
+      toggleIds.forEach(id=>{
+        const el = document.getElementById(id);
+        if (el) el.onclick = ()=> document.body.classList.toggle('sidebar-open');
+      });
+      const overlay = document.getElementById('overlay');
+      if (overlay) overlay.onclick = ()=> document.body.classList.remove('sidebar-open');
+
+      // CV upload change handler
+      const cvInput = document.getElementById('cvReplace');
+      if (cvInput){
+        cvInput.addEventListener('change', async (e)=>{
+          const file = cvInput.files && cvInput.files[0];
+          const id = cvInput.dataset.targetId;
+          if (!file || !id) { cvInput.value=''; return; }
+          if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+            alert('يرجى اختيار ملف PDF'); cvInput.value=''; return;
+          }
+          if (file.size > 10*1024*1024){ alert('الحد الأقصى 10MB'); cvInput.value=''; return; }
+          const fd = new FormData();
+          fd.append('cvFile', file);
+          try{
+            const res = await fetch(`${window.API_BASE}/api/first/${encodeURIComponent(id)}/cv`, {
+              method:'POST',
+              headers: window.getAuthHeaders(),
+              body: fd
+            });
+            const out = await res.json().catch(()=>({}));
+            if (!res.ok || out.ok===false){ alert(out.error || 'فشل تحديث الملف'); }
+            else { alert('تم استبدال الملف بنجاح'); await loadCandidates(); }
+          }catch(_){ alert('خطأ اتصال بالخادم'); }
+          finally{ cvInput.value=''; cvInput.dataset.targetId=''; }
+        });
+      }
+      detailModalEl = document.getElementById('detailModal');
+      detailModalBody = document.getElementById('detailModalBody');
+      detailModalTitle = document.getElementById('detailModalTitle');
+      document.getElementById('detailModalClose')?.addEventListener('click', hideEvaluationDetails);
+      detailModalEl?.addEventListener('click', (e)=>{
+        if (e.target === detailModalEl) hideEvaluationDetails();
+      });
+      document.addEventListener('keydown', (e)=>{
+        if (e.key === 'Escape') hideEvaluationDetails();
+      });
     });
   </script>
 </body>
 </html>
-
-
